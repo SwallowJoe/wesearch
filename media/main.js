@@ -378,7 +378,7 @@
     dom.optCase.setAttribute('aria-pressed', String(state.options.caseSensitive));
     dom.optWord.classList.toggle('on', state.options.wholeWord);
     dom.optWord.setAttribute('aria-pressed', String(state.options.wholeWord));
-    dom.optWord.disabled = state.options.regex;
+    dom.optWord.title = state.options.regex ? '全词匹配（点击后关闭正则）' : '全词匹配 (Alt+W)';
     dom.optRegex.classList.toggle('on', state.options.regex);
     dom.optRegex.setAttribute('aria-pressed', String(state.options.regex));
   }
@@ -987,7 +987,7 @@
       toggleOption('caseSensitive');
     } else if (alt && (event.key === 'w' || event.key === 'W')) {
       event.preventDefault();
-      if (!state.options.regex) toggleOption('wholeWord');
+      toggleOption('wholeWord');
     } else if (alt && (event.key === 'r' || event.key === 'R')) {
       event.preventDefault();
       toggleOption('regex');
@@ -995,8 +995,15 @@
   });
 
   function toggleOption(key) {
-    if (key === 'wholeWord' && state.options.regex) return;
-    state.options = { ...state.options, [key]: !state.options[key] };
+    let next = { ...state.options, [key]: !state.options[key] };
+    if (key === 'wholeWord' && state.options.regex) {
+      // 正则模式下点击全词：自动退出正则并启用全词
+      next = { ...state.options, regex: false, wholeWord: true };
+    } else if (key === 'regex' && next.regex) {
+      // 进入正则时清除全词，避免留下不可见的互斥状态
+      next.wholeWord = false;
+    }
+    state.options = next;
     renderOptions();
     if (state.phase === 'stale' && !isDirty()) {
       state.phase = state.preStalePhase;
