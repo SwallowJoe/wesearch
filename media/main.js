@@ -1025,6 +1025,16 @@
     post({ type: 'toggleSubdirectories', value: !current });
   });
 
+  // 工具栏选项按钮：点击切换；mousedown 阻止抢走输入框焦点，便于继续输入或 Enter 搜索
+  for (const [element, option] of [
+    [dom.optCase, 'caseSensitive'],
+    [dom.optWord, 'wholeWord'],
+    [dom.optRegex, 'regex'],
+  ]) {
+    element.addEventListener('mousedown', (event) => event.preventDefault());
+    element.addEventListener('click', () => toggleOption(option));
+  }
+
   dom.searchBtn.addEventListener('click', submitSearch);
   dom.cancelBtn.addEventListener('click', () => post({ type: 'cancel' }));
 
