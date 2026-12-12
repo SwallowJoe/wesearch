@@ -4,7 +4,7 @@
 
 与 VS Code 内置搜索互补：内置搜索面向整个工作区、偏「广撒网」；WeSearch 先明确搜索范围，再输入关键词，适合在某个模块、某个目录或某几个文件里反复查找。
 
-> 当前版本 **0.0.1** · 要求 VS Code **≥ 1.85** · 许可证 **MIT**
+> 当前版本 **0.0.2** · 要求 VS Code **≥ 1.85** · 许可证 **MIT**
 
 ## 界面预览
 
@@ -39,7 +39,7 @@
 npm install
 npm run build        # 编译到 outputs/
 npm run package      # 生成 outputs/wesearch-<version>.vsix
-code --install-extension outputs/wesearch-0.0.1.vsix   # 按实际版本号调整
+code --install-extension outputs/wesearch-0.0.2.vsix   # 按实际版本号调整
 ```
 
 发布到 Marketplace 后，也可以直接安装：

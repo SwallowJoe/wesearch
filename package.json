@@ -2,7 +2,7 @@
   "name": "wesearch",
   "displayName": "WeSearch",
   "description": "先定范围、再搜内容的搜索面板：单文件 / 多选文件 / 目录（含子目录），结果留在底部面板，点击直接跳转到对应行。",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "wesearch",
   "license": "MIT",
   "icon": "media/icon.png",
