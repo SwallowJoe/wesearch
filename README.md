@@ -42,6 +42,12 @@ npm run package      # 生成 outputs/wesearch-<version>.vsix
 code --install-extension outputs/wesearch-0.0.1.vsix   # 按实际版本号调整
 ```
 
+发布到 Marketplace 后，也可以直接安装：
+
+```bash
+code --install-extension wesearch.wesearch
+```
+
 安装后按 `Cmd+Alt+F`（macOS）或 `Ctrl+Alt+F`（Windows / Linux）打开面板；也可以执行命令 **WeSearch: 打开搜索面板**。
 
 ### 从源码调试
@@ -168,6 +174,23 @@ code --no-sandbox --disable-gpu --password-store=basic \
 
 覆盖范围切换、忽略规则、正则与非法正则、中文/emoji 定位、结果跳转、过期态、空结果与多文件范围等主链路。
 
+### 发布到 Marketplace
+
+仓库通过 GitHub Actions + Marketplace Trusted Publishing（OIDC）发布，无需保存 PAT。
+
+首次配置：
+
+1. 在 [Marketplace 管理页](https://marketplace.visualstudio.com/manage) 创建 Publisher，ID 与 `package.json` 的 `publisher` 一致（当前为 `wesearch`）；
+2. 在 Publisher → Trusted Publishing 创建策略：Repository owner `SwallowJoe`、Repository `wesearch`、Workflow `publish.yml`、Environment 留空。
+
+发布新版本：
+
+1. 修改 `package.json` 的 `version`（每次必须高于已发布版本）；
+2. 提交并推送；
+3. 在 GitHub Actions 手动运行 **Publish Extension**。
+
+工作流文件为 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)；首次发布也可以直接在 Marketplace 管理页上传 `outputs/wesearch-<version>.vsix`。
+
 ## 目录结构
 
 ```text
@@ -189,11 +212,13 @@ code --no-sandbox --disable-gpu --password-store=basic \
 ├── media/
 │   ├── main.js                  Webview 渲染与交互（虚拟滚动、折叠、菜单、键盘）
 │   ├── main.css                 仅使用 --vscode-* 主题变量
+│   ├── icon.png                 扩展图标（256×256）
 │   └── search.svg               面板图标
 ├── docs/
 │   ├── prd.md                   PRD v1.0：需求、验收用例、发布计划
 │   └── ux-design.md             UX 设计稿 v0.2：布局、状态机、交互与视觉规格
 ├── outputs/                     编译/发布产物（生成目录，不提交）
+├── .github/workflows/publish.yml  Marketplace 发布（OIDC）
 ├── .vscode/                     调试与任务配置
 ├── esbuild.mjs                  构建脚本（输出到 outputs/）
 ├── package.json                 扩展清单、命令、设置与脚本

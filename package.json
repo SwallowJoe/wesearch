@@ -5,6 +5,7 @@
   "version": "0.0.1",
   "publisher": "wesearch",
   "license": "MIT",
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SwallowJoe/wesearch.git"
