@@ -1,0 +1,393 @@
+/* WeSearch Webview：只使用 VS Code 主题变量，不写死颜色 */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  background: var(--vscode-panel-background, var(--vscode-editor-background));
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size, 13px);
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 16px; height: 16px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+
+/* ---------- 查询行 ---------- */
+.search-row {
+  height: 34px; flex: none;
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px 4px 12px;
+}
+.search-box {
+  flex: 1; min-width: 0; height: 26px;
+  display: flex; align-items: center; gap: 6px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px; padding: 0 6px;
+  color: var(--vscode-input-placeholderForeground);
+}
+.search-box:focus-within { border-color: var(--vscode-focusBorder); }
+.search-box.invalid { border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground)); }
+.search-box .icon { width: 14px; height: 14px; }
+.search-box input {
+  all: unset; flex: 1; min-width: 0; height: 100%;
+  color: var(--vscode-input-foreground); font-size: 13px;
+}
+.search-box input::placeholder { color: var(--vscode-input-placeholderForeground); }
+.clear-btn {
+  width: 18px; height: 18px; display: grid; place-items: center;
+  border-radius: 3px; color: var(--vscode-descriptionForeground); opacity: 0;
+}
+.search-box:hover .clear-btn, .search-box:focus-within .clear-btn { opacity: .9; }
+.clear-btn:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, .31)); color: var(--vscode-foreground); }
+
+.opt {
+  width: 22px; height: 22px; flex: none;
+  display: grid; place-items: center; border-radius: 3px;
+  border: 1px solid transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px; font-weight: 600; letter-spacing: -.2px;
+  font-family: var(--vscode-editor-font-family), monospace;
+}
+.opt:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, .31)); color: var(--vscode-foreground); }
+.opt.on {
+  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, .25));
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+.opt.ab { text-decoration: underline; text-underline-offset: 2px; }
+.opt:disabled { opacity: .4; cursor: default; }
+
+/* ---------- 搜索历史 ---------- */
+.history {
+  position: fixed; z-index: 70; min-width: 260px; max-width: 520px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, rgba(128,128,128,.35)));
+  border-radius: 4px;
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.4));
+  padding: 4px 0 2px; font-size: 12.5px;
+  max-height: 280px; overflow: auto;
+}
+.history .h-head { padding: 2px 12px 4px; font-size: 11px; color: var(--vscode-descriptionForeground); letter-spacing: .3px; }
+.history .h-item {
+  display: flex; align-items: center; gap: 8px;
+  height: 24px; padding: 0 12px; cursor: pointer; white-space: nowrap;
+}
+.history .h-item:hover, .history .h-item.active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.history .h-item .q { flex: 1; overflow: hidden; text-overflow: ellipsis; font-family: var(--vscode-editor-font-family), monospace; }
+.history .h-item .flags { display: inline-flex; gap: 4px; color: var(--vscode-descriptionForeground); font-size: 10px; }
+.history .h-item:hover .flags, .history .h-item.active .flags { color: inherit; opacity: .8; }
+.history .h-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 3px 12px 2px; border-top: 1px solid var(--vscode-panel-border, rgba(128,128,128,.2));
+  color: var(--vscode-descriptionForeground); font-size: 11px;
+}
+.history .h-foot button { color: var(--vscode-textLink-foreground); font-size: 11px; }
+.history .h-foot button:hover { text-decoration: underline; }
+
+/* ---------- 范围行 ---------- */
+.scope-row {
+  height: 30px; flex: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 8px 0 12px;
+}
+.scope-label { font-size: 12px; color: var(--vscode-descriptionForeground); flex: none; }
+.scope-chip {
+  height: 22px; max-width: calc(100% - 40px);
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 4px 0 6px; border-radius: 3px; border: 1px solid transparent;
+  font-size: 12px; white-space: nowrap; overflow: hidden;
+}
+.scope-chip:hover { background: var(--vscode-list-hoverBackground); }
+.scope-chip.invalid { border-color: var(--vscode-errorForeground); color: var(--vscode-errorForeground); }
+.scope-chip .icon { width: 14px; height: 14px; opacity: .9; }
+.scope-chip .path { overflow: hidden; text-overflow: ellipsis; }
+.scope-chip .sub { color: var(--vscode-descriptionForeground); }
+.scope-chip .caret { color: var(--vscode-descriptionForeground); }
+.inline-check {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 20px; padding: 0 5px 0 4px; border-radius: 3px;
+  font-size: 12px; white-space: nowrap;
+}
+.inline-check:hover { background: var(--vscode-list-hoverBackground); }
+.checkbox {
+  width: 13px; height: 13px; flex: none;
+  border: 1px solid var(--vscode-checkbox-border, var(--vscode-descriptionForeground));
+  border-radius: 2px; display: grid; place-items: center;
+  background: var(--vscode-checkbox-background, transparent);
+}
+.checkbox.on { background: var(--vscode-checkbox-selectBackground, var(--vscode-focusBorder)); border-color: var(--vscode-focusBorder); }
+.checkbox.on::after {
+  content: ""; width: 7px; height: 4px;
+  border-left: 1.6px solid var(--vscode-checkbox-foreground, #fff);
+  border-bottom: 1.6px solid var(--vscode-checkbox-foreground, #fff);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.spacer { flex: 1; }
+.scope-note { font-size: 11px; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+
+/* ---------- 摘要行 ---------- */
+.summary-row {
+  height: 24px; flex: none;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 8px 0 12px;
+  font-size: 12px; color: var(--vscode-descriptionForeground);
+  white-space: nowrap; overflow: hidden;
+}
+.summary-row .strong { color: var(--vscode-foreground); }
+.summary-row .dot { opacity: .55; padding: 0 2px; }
+.summary-row .projected { text-overflow: ellipsis; overflow: hidden; }
+.summary-row .stale { color: var(--vscode-foreground); }
+.summary-row .warn { color: var(--vscode-editorWarning-foreground, #cca700); }
+.summary-row button.link { color: var(--vscode-textLink-foreground); font-size: 12px; }
+.summary-row button.link:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+.btn {
+  height: 20px; padding: 0 8px; border-radius: 2px; font-size: 11px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  background: var(--vscode-button-secondaryBackground, rgba(90, 93, 94, .31));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+}
+.btn:hover { background: var(--vscode-button-secondaryHoverBackground, rgba(90, 93, 94, .45)); }
+.btn.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.btn.primary:hover { background: var(--vscode-button-hoverBackground); }
+
+/* ---------- 进度 ---------- */
+.progress { height: 2px; flex: none; background: transparent; }
+.progress .bar { height: 2px; width: 0; background: var(--vscode-progressBar-background, var(--vscode-focusBorder)); transition: width .12s linear; }
+.progress .bar.indeterminate { animation: ws-indeterminate 1.2s ease-in-out infinite; }
+@keyframes ws-indeterminate {
+  0% { opacity: .35; }
+  50% { opacity: 1; }
+  100% { opacity: .35; }
+}
+
+/* ---------- 错误 ---------- */
+.error-line {
+  min-height: 20px; flex: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 1px 12px 2px;
+  font-size: 12px; color: var(--vscode-errorForeground);
+}
+.error-line .icon { width: 13px; height: 13px; }
+
+/* ---------- 结果区 ---------- */
+.results-viewport {
+  position: relative; flex: 1; min-height: 0;
+  overflow: auto; outline: none;
+  transition: opacity .12s linear;
+}
+.results-viewport.dim { opacity: .45; }
+.results-viewport::-webkit-scrollbar { width: 10px; height: 10px; }
+.results-viewport::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); }
+.results-viewport::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
+.results-spacer { width: 1px; }
+.results-rows { position: absolute; left: 0; right: 0; }
+.row { height: 22px; display: flex; align-items: center; white-space: nowrap; }
+.row.dim { opacity: .45; }
+
+/* 结果组头（Notepad++ 风格：每次搜索一个可折叠结果块） */
+.row.group-row {
+  gap: 6px; padding: 0 8px 0 4px; cursor: pointer; font-weight: 600;
+  background: var(--vscode-sideBarSectionHeader-background, rgba(128, 128, 128, .08));
+  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, .18));
+}
+.row.group-row .twist { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--vscode-descriptionForeground); }
+.row.group-row .twist svg { transition: transform .08s linear; transform: rotate(90deg); }
+.row.group-row.collapsed .twist svg { transform: rotate(0deg); }
+.row.group-row.current { border-left: 2px solid var(--vscode-focusBorder); padding-left: 2px; }
+.row.group-row .gquery { overflow: hidden; text-overflow: ellipsis; max-width: 46%; }
+.row.group-row .gflags {
+  font-size: 10px; font-weight: 400; letter-spacing: .2px;
+  border: 1px solid var(--vscode-contrastBorder, rgba(128, 128, 128, .35));
+  border-radius: 2px; padding: 0 3px; color: var(--vscode-descriptionForeground);
+}
+.row.group-row .gmeta { font-weight: 400; font-size: 11px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; }
+.row.group-row .gtime { font-weight: 400; font-size: 11px; color: var(--vscode-descriptionForeground); }
+
+.row.note-row { padding: 0 8px 0 26px; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.row.suggest-row { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 8px 0 26px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.row.suggest-row .txt { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.row.suggest-row button {
+  height: 18px; padding: 0 6px; border-radius: 2px; font-size: 11px;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, rgba(128, 128, 128, .4)));
+}
+.row.suggest-row button:hover { background: var(--vscode-list-hoverBackground); }
+.row.file-row { gap: 5px; padding: 0 8px 0 16px; cursor: pointer; font-size: 13px; }
+.row.file-row:hover { background: var(--vscode-list-hoverBackground); }
+.row.file-row .twist {
+  width: 16px; height: 16px; flex: none; display: grid; place-items: center;
+  color: var(--vscode-descriptionForeground);
+}
+.row.file-row .twist svg { transition: transform .08s linear; transform: rotate(90deg); }
+.row.file-row.collapsed .twist svg { transform: rotate(0deg); }
+.row.file-row .icon { width: 15px; height: 15px; }
+.row.file-row .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--vscode-textLink-foreground); flex: none; }
+.row.file-row .fname { font-weight: 600; }
+.row.file-row .dirname { color: var(--vscode-descriptionForeground); font-size: 12px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
+.row.file-row .count {
+  min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px;
+  background: var(--vscode-badge-background); color: var(--vscode-badge-foreground);
+  font-size: 10px; font-weight: 600; display: grid; place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.row.file-row:hover .count { display: none; }
+.row.file-row .row-actions { display: none; align-items: center; gap: 2px; }
+.row.file-row:hover .row-actions { display: flex; }
+.row-actions button {
+  width: 20px; height: 20px; display: grid; place-items: center;
+  border-radius: 3px; color: var(--vscode-descriptionForeground);
+}
+.row-actions button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, .31)); color: var(--vscode-foreground); }
+
+.row.match-row { cursor: pointer; position: relative; padding-left: 12px; }
+.row.match-row:hover { background: var(--vscode-list-hoverBackground); }
+.row.match-row .ln {
+  width: 58px; flex: none; text-align: right; padding-right: 12px;
+  color: var(--vscode-editorLineNumber-foreground); font-size: 12px;
+  font-family: var(--vscode-editor-font-family), monospace;
+  font-variant-numeric: tabular-nums;
+}
+.row.match-row .txt {
+  font-family: var(--vscode-editor-font-family), monospace;
+  font-size: var(--vscode-editor-font-size, 12.5px);
+  white-space: pre; overflow: hidden; text-overflow: ellipsis;
+}
+.row.match-row mark {
+  background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, .33));
+  color: var(--vscode-editor-findMatchForeground, inherit);
+  border-radius: 1px; padding: 1px 0;
+}
+.row.match-row.active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.row.match-row.active::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--vscode-focusBorder); }
+.row.match-row.active .ln { color: var(--vscode-list-activeSelectionForeground); opacity: .85; }
+.row.match-row.active mark { background: var(--vscode-editor-findMatchBackground, rgba(234, 92, 0, .55)); color: inherit; }
+.row.more-row { padding-left: 86px; color: var(--vscode-textLink-foreground); font-size: 12px; cursor: pointer; }
+.row.more-row:hover { text-decoration: underline; }
+.results-viewport:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+
+/* ---------- 空状态 ---------- */
+.empty {
+  flex: 1; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: 24px 24px 28px; text-align: center; gap: 6px;
+}
+.empty .glyph { width: 44px; height: 44px; color: var(--vscode-descriptionForeground); opacity: .55; margin-bottom: 4px; }
+.empty .glyph .icon { width: 44px; height: 44px; stroke-width: .8; }
+.empty h3 { margin: 0; font-size: 15px; font-weight: 400; color: var(--vscode-foreground); }
+.empty p { margin: 0; font-size: 12px; color: var(--vscode-descriptionForeground); line-height: 1.6; }
+.empty .hint-block {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vscode-panel-border, rgba(128,128,128,.2));
+  font-size: 12px; color: var(--vscode-descriptionForeground);
+  display: flex; flex-direction: column; gap: 3px; align-items: center;
+}
+.empty .hint-block .k { color: var(--vscode-foreground); }
+.empty .primary-btn {
+  margin-top: 10px; height: 24px; padding: 0 12px; border-radius: 2px;
+  background: var(--vscode-button-background); color: var(--vscode-button-foreground); font-size: 12px;
+}
+.empty .primary-btn:hover { background: var(--vscode-button-hoverBackground); }
+.empty .suggest { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; width: min(420px, 100%); text-align: left; }
+.suggest-row { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.suggest-row .txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest-row button {
+  height: 20px; padding: 0 8px; border-radius: 2px; font-size: 11px;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, rgba(128,128,128,.4)));
+}
+.suggest-row button:hover { background: var(--vscode-list-hoverBackground); }
+.empty .kbd {
+  display: inline-block; padding: 0 4px; height: 16px; line-height: 15px; border-radius: 2px;
+  border: 1px solid var(--vscode-contrastBorder, rgba(128,128,128,.4));
+  background: var(--vscode-input-background);
+  font-family: var(--vscode-editor-font-family), monospace; font-size: 10px; color: var(--vscode-foreground);
+}
+
+/* ---------- 范围菜单 ---------- */
+.popover {
+  position: fixed; z-index: 60; width: 348px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, rgba(128,128,128,.35)));
+  border-radius: 4px;
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.4));
+  padding: 4px 0 2px; font-size: 12.5px; color: var(--vscode-foreground);
+  max-height: 80vh; overflow: auto;
+}
+.pop-head { padding: 2px 12px 4px; font-size: 11px; letter-spacing: .4px; color: var(--vscode-descriptionForeground); }
+.pop-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 3px 12px; min-height: 24px; cursor: pointer;
+}
+.pop-item:hover { background: var(--vscode-list-hoverBackground); }
+.pop-item .radio {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid var(--vscode-descriptionForeground); flex: none;
+}
+.pop-item.selected .radio { border: 4px solid var(--vscode-focusBorder); }
+.pop-item .label { white-space: nowrap; }
+.pop-item .meta { margin-left: auto; color: var(--vscode-descriptionForeground); font-size: 11px; white-space: nowrap; }
+.pop-sub { padding: 1px 12px 4px 34px; display: flex; flex-direction: column; gap: 4px; }
+.pop-sub .pathline { display: flex; align-items: center; gap: 6px; font-family: var(--vscode-editor-font-family), monospace; font-size: 12px; }
+.pop-sub .pathline .icon { width: 14px; height: 14px; color: var(--vscode-descriptionForeground); }
+.pop-sub .pathline .change { margin-left: auto; color: var(--vscode-textLink-foreground); font-family: var(--vscode-font-family); font-size: 11px; }
+.pop-sub .pathline .change:hover { text-decoration: underline; }
+.check-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 4px 0 7px; border-radius: 10px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-contrastBorder, rgba(128,128,128,.35));
+  font-size: 11px; max-width: 100%;
+}
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip button { width: 14px; height: 14px; display: grid; place-items: center; border-radius: 50%; color: var(--vscode-descriptionForeground); }
+.chip button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(90,93,94,.31)); color: var(--vscode-foreground); }
+.pop-sep { height: 1px; background: var(--vscode-panel-border, rgba(128,128,128,.2)); margin: 4px 0; }
+.pop-foot { padding: 3px 12px 2px; color: var(--vscode-descriptionForeground); font-size: 11px; line-height: 1.45; }
+.pop-foot .icon { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+
+/* ---------- 右键菜单 ---------- */
+.ctxmenu {
+  position: fixed; z-index: 80; min-width: 180px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, rgba(128,128,128,.35)));
+  border-radius: 4px; box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0,0,0,.4));
+  padding: 4px 0; font-size: 12.5px;
+}
+.ctxmenu .mi { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 24px 0 10px; cursor: pointer; white-space: nowrap; }
+.ctxmenu .mi:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground)); color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground)); }
+.ctxmenu .mi .k { margin-left: auto; color: var(--vscode-descriptionForeground); font-size: 11px; padding-left: 18px; }
+.ctxmenu .sep { height: 1px; background: var(--vscode-menu-separatorBackground, rgba(128,128,128,.3)); margin: 3px 0; }
+
+/* ---------- 窄宽度降级 ---------- */
+@media (max-width: 520px) {
+  .scope-row { padding-left: 8px; }
+  .row.file-row .dirname { display: none; }
+  .opts-extra { display: none; }
+}
+@media (max-width: 360px) {
+  .scope-label { display: none; }
+  .inline-check span:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

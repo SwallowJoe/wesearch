@@ -1,0 +1,227 @@
+{
+  "name": "wesearch",
+  "displayName": "WeSearch",
+  "description": "先定范围、再搜内容的搜索面板：单文件 / 多选文件 / 目录（含子目录），结果留在底部面板，点击直接跳转到对应行。",
+  "version": "0.0.1",
+  "publisher": "wesearch",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SwallowJoe/wesearch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SwallowJoe/wesearch/issues"
+  },
+  "homepage": "https://github.com/SwallowJoe/wesearch#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "search",
+    "find",
+    "scope",
+    "grep"
+  ],
+  "main": "./outputs/extension.js",
+  "activationEvents": [
+    "onView:wesearch.results",
+    "onCommand:wesearch.open"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "wesearch",
+          "title": "WeSearch",
+          "icon": "media/search.svg"
+        }
+      ]
+    },
+    "views": {
+      "wesearch": [
+        {
+          "id": "wesearch.results",
+          "name": "WeSearch",
+          "type": "webview",
+          "contextualTitle": "WeSearch"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "wesearch.open",
+        "title": "打开搜索面板",
+        "category": "WeSearch",
+        "icon": "$(search)"
+      },
+      {
+        "command": "wesearch.searchInFolder",
+        "title": "在此目录中搜索…",
+        "category": "WeSearch"
+      },
+      {
+        "command": "wesearch.searchInFile",
+        "title": "在此文件中搜索…",
+        "category": "WeSearch"
+      },
+      {
+        "command": "wesearch.searchInFiles",
+        "title": "在选中的文件中搜索…",
+        "category": "WeSearch"
+      },
+      {
+        "command": "wesearch.searchSelection",
+        "title": "搜索所选内容",
+        "category": "WeSearch"
+      },
+      {
+        "command": "wesearch.rerun",
+        "title": "重新搜索",
+        "category": "WeSearch",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "wesearch.collapseAll",
+        "title": "全部折叠/展开",
+        "category": "WeSearch",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "wesearch.clearResults",
+        "title": "清空结果",
+        "category": "WeSearch",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "wesearch.cancel",
+        "title": "取消搜索",
+        "category": "WeSearch"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "wesearch.searchInFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@1"
+        },
+        {
+          "command": "wesearch.searchInFiles",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "wesearch.searchSelection",
+          "when": "editorHasSelection",
+          "group": "1_search@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "wesearch.searchInFile",
+          "group": "1_search@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "wesearch.rerun",
+          "when": "view == wesearch.results",
+          "group": "navigation@1"
+        },
+        {
+          "command": "wesearch.collapseAll",
+          "when": "view == wesearch.results",
+          "group": "navigation@2"
+        },
+        {
+          "command": "wesearch.clearResults",
+          "when": "view == wesearch.results",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "wesearch.open",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f"
+      },
+      {
+        "command": "wesearch.rerun",
+        "key": "ctrl+alt+shift+f",
+        "mac": "cmd+alt+shift+f"
+      }
+    ],
+    "configuration": {
+      "title": "WeSearch",
+      "properties": {
+        "wesearch.includeSubdirectories": {
+          "type": "boolean",
+          "default": true,
+          "description": "目录范围默认是否包含子目录。"
+        },
+        "wesearch.respectExcludeRules": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否遵循 .gitignore 与 search.exclude / files.exclude 排除规则。"
+        },
+        "wesearch.maxResults": {
+          "type": "number",
+          "default": 100000,
+          "minimum": 100,
+          "description": "结果总数上限（默认 100,000；达到后可在结果区「提高上限（本次）」再放大 2 倍，最多 4 倍）。"
+        },
+        "wesearch.maxMatchesPerFile": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "单文件最多展示的命中行数（0 = 不限制，默认 0）。"
+        },
+        "wesearch.maxFileSizeKB": {
+          "type": "number",
+          "default": 2048,
+          "minimum": 1,
+          "description": "超过该大小的文件会被跳过（KB）。"
+        },
+        "wesearch.excludeGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "额外排除的 glob（相对工作区根）。"
+        },
+        "wesearch.fileExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "额外纳入的扩展名（留空表示全部文本文件）。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "clean": "node esbuild.mjs --clean",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test:engine": "node outputs/testHarness.js",
+    "package": "npm run build && npx --yes @vscode/vsce package --no-dependencies --baseImagesUrl https://raw.githubusercontent.com/SwallowJoe/wesearch/main --out outputs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "ignore": "^5.3.2"
+  }
+}

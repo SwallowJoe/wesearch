@@ -1,0 +1,40 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 编译与发布产物：统一放在 outputs/，不进入版本库
+outputs/
+# 旧版构建目录（仅作兼容忽略）
+dist/
+out/
+*.vsix
+
+# TypeScript 增量构建信息
+*.tsbuildinfo
+
+# 测试与覆盖率
+coverage/
+.nyc_output/
+.vscode-test/
+
+# 日志与系统文件
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 编辑器本地配置（保留共享的调试/任务配置）
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# 本地环境变量
+.env
+.env.*
+!.env.example
+
+# 临时目录
+tmp/
+.tmp/
