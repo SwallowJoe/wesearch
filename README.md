@@ -1,167 +1,173 @@
 # WeSearch
 
-**先定范围，再搜内容。** WeSearch 是一个 VS Code 搜索扩展：把「范围受限的精确搜索」固定在底部面板里，检索**工作区、指定目录（子目录可选）、当前文件或选中的多个文件**，结果按文件分组保留，点击直接跳到命中行。
+**English** | [简体中文](https://github.com/SwallowJoe/wesearch/blob/main/README.zh-CN.md)
 
-与 VS Code 内置搜索互补：内置搜索面向整个工作区、偏「广撒网」；WeSearch 先明确搜索范围，再输入关键词，适合在某个模块、某个目录或某几个文件里反复查找。
+**Set the scope first, then search.** WeSearch is a VS Code extension that keeps scoped, precise searches in the bottom panel. It searches a **workspace, a specific folder (optionally including subdirectories), the current file, or multiple selected files**, groups results by file, and jumps to the matching line when you click a result.
 
-> 当前版本 **0.0.2** · 要求 VS Code **≥ 1.85** · 许可证 **MIT**
+It complements VS Code's built-in search: the built-in search targets the entire workspace and favors broad searches, while WeSearch starts from an explicit scope and is ideal for repeatedly searching a module, a folder, or a handful of files.
 
-## 界面预览
+> Current version **0.0.2** · Requires VS Code **≥ 1.85** · **MIT License**
+
+## Preview
+
+> Screenshots show the current Chinese UI.
 
 <p align="center">
-  <img src="docs/assets/wesearch_pannel.png" alt="WeSearch 底部面板" width="720">
+  <img src="docs/assets/wesearch_pannel.png" alt="WeSearch panel at the bottom" width="720">
   <br>
-  <sub>底部 Panel 中的 WeSearch：输入关键词后按 Enter 开始，结果按组保留</sub>
+  <sub>The WeSearch panel: type a query and press Enter; results are kept as groups</sub>
 </p>
 
-| 搜索范围 | 命令入口 |
+| Search scope | Command Palette |
 | :---: | :---: |
-| <img src="docs/assets/wesearch_demo.png" alt="搜索范围菜单" width="500"> | <img src="docs/assets/wesearch_enter.png" alt="命令面板入口" width="360"> |
-| 工作区 / 目录 / 当前文件 / 已选文件 | 命令面板中的 WeSearch 命令 |
+| <img src="docs/assets/wesearch_demo.png" alt="Search scope menu" width="500"> | <img src="docs/assets/wesearch_enter.png" alt="WeSearch commands in the Command Palette" width="360"> |
+| Workspace / folder / current file / selected files | WeSearch commands in the Command Palette |
 
-## 特性
+## Features
 
-- **范围优先**：工作区 / 目录（含子目录可一键切换）/ 当前文件（跟随编辑器）/ 已选文件（快照）四种范围；默认搜索当前文件，没有可搜索文件时回退工作区。
-- **多种入口**：快捷键、命令面板、资源管理器右键（目录、单文件、多选）、编辑器右键「搜索所选内容」。
-- **查询能力**：区分大小写、全词匹配、多词 AND、正则表达式（Rust regex 子集，拦截 lookbehind 与反向引用）；正则默认开启，语法错误就地提示且不发请求。
-- **可折叠的多组结果**：每次搜索形成一组，最新在上；旧组自动折叠、可展开回看，最多保留 8 组。结果按文件分组、命中高亮、虚拟滚动，单文件默认不限行数。
-- **点击直达**：打开或激活目标文件 → 定位行 → 选中命中区间 → 焦点进入编辑器；文件已被删除时给出错误提示。
-- **可控的搜索**：Enter 触发；修改关键词、选项或范围只标记「已过期」，需再次确认；实时进度（已扫描 / 总数）、随时取消、跳过文件明细可查。
-- **搜索历史**：最近 20 条（含选项），输入框为空时聚焦或按 ↓ 打开，跨工作区持久化。
-- **空态引导**：无结果时根据当前范围与选项给出可执行建议（加子目录、关大小写、纳入被排除文件、扩大范围等）。
-- **纯本地运行**：不访问网络、不上报遥测，只读取用户指定范围内的文件。
+- **Scope first**: workspace / folder (subdirectories can be toggled inline) / current file (follows the editor) / selected files (snapshot). Searches default to the current file and fall back to the workspace when no searchable file is available.
+- **Multiple entry points**: keyboard shortcut, Command Palette, Explorer context menu (folder, single file, multi-selection), and editor context menu "Search Selection".
+- **Search options**: case sensitivity, whole-word matching, multi-term AND, and regular expressions (Rust regex subset; lookbehind and backreferences are rejected). Regex is on by default; syntax errors are shown inline and no search is started.
+- **Collapsible result groups**: each search creates a group, newest first; older groups collapse automatically and can be expanded later, up to 8 groups. Results are grouped by file with highlighted matches, virtual scrolling, and no per-file line limit by default.
+- **Click to jump**: opens or activates the target file, reveals the line, selects the match, and moves focus to the editor; shows an error if the file has been deleted.
+- **Controlled search**: Enter to run; changing the query, options, or scope only marks results as stale until you confirm; live progress (scanned / total), cancel anytime, and a detail view for skipped files.
+- **Search history**: the last 20 queries (with their options), opened by focusing an empty input or pressing ↓, persisted across workspaces.
+- **Empty-state guidance**: actionable suggestions based on the current scope and options (include subdirectories, disable case sensitivity, include excluded files, broaden the scope, etc.).
+- **Local only**: no network access, no telemetry; it only reads files within the scope you specify.
 
-## 安装
+## Installation
 
-当前以源码 + VSIX 方式分发。先构建并打包：
-
-```bash
-npm install
-npm run build        # 编译到 outputs/
-npm run package      # 生成 outputs/wesearch-<version>.vsix
-code --install-extension outputs/wesearch-0.0.2.vsix   # 按实际版本号调整
-```
-
-发布到 Marketplace 后，也可以直接安装：
+Install from the VS Code Marketplace:
 
 ```bash
 code --install-extension wesearch.wesearch
 ```
 
-安装后按 `Cmd+Alt+F`（macOS）或 `Ctrl+Alt+F`（Windows / Linux）打开面板；也可以执行命令 **WeSearch: 打开搜索面板**。
+Or build and install a VSIX from source:
 
-### 从源码调试
+```bash
+npm install
+npm run build        # compile to outputs/
+npm run package      # create outputs/wesearch-<version>.vsix
+code --install-extension outputs/wesearch-0.0.2.vsix   # adjust to the actual version
+```
+
+After installation, press `Cmd+Alt+F` (macOS) or `Ctrl+Alt+F` (Windows / Linux) to open the panel, or run **WeSearch: 打开搜索面板** from the Command Palette.
+
+### Debug from source
 
 ```bash
 npm install
 npm run build
 ```
 
-在 VS Code 中打开本仓库，按 `F5`（配置「Run WeSearch」，preLaunchTask 会自动构建），或在命令行执行：
+Open this repository in VS Code and press `F5` (the "Run WeSearch" configuration; the preLaunchTask builds automatically), or run:
 
 ```bash
-code --extensionDevelopmentPath="$PWD" <一个测试工作区>
+code --extensionDevelopmentPath="$PWD" <a test workspace>
 ```
 
-## 使用
+## Usage
 
-### 搜索范围
+### Search scope
 
-| 范围 | 说明 |
+| Scope | Description |
 | --- | --- |
-| 工作区 | 当前窗口的所有工作区文件夹（多根工作区会逐个遍历） |
-| 目录 | 通过范围菜单选择目录，按钮旁可勾选/取消「含子目录」；目录范围会被记住 |
-| 当前文件 | 跟随主编辑器切换；只更新范围并标记过期，**不会自动开搜** |
-| 已选文件 | 对资源管理器中多选的条目做快照；混选文件夹时会展开为其中的文件 |
+| Workspace | All workspace folders in the current window (multi-root workspaces are traversed folder by folder) |
+| Folder | Pick a folder from the scope menu; the "include subdirectories" checkbox sits next to it. The folder scope is remembered |
+| Current file | Follows the active editor; only updates the scope and marks it stale, **never starts a search automatically** |
+| Selected files | Snapshots the items selected in the Explorer; mixed folder selections are expanded into their files |
 
-> 单文件、目录、多文件的入口都在右键菜单里：资源管理器右键目录 →「在此目录中搜索…」；右键单个/多个文件 →「在选中的文件中搜索…」；编辑器标签页右键 →「在此文件中搜索…」。
+> Folder, single-file, and multi-file entry points are in the context menus: right-click a folder in the Explorer → **Search in This Folder…**; right-click one or more files → **Search in Selected Files…**; right-click an editor tab → **Search in This File…**. The current UI labels are in Chinese.
 
-### 查询语法与选项
+### Query syntax and options
 
-- **普通模式**：按空白拆词，同一行必须包含全部词（AND），每个词的所有出现位置都会高亮。
-- **`.*` 正则模式**：整串作为一个正则；只允许 Rust regex 子集，不支持后行断言 `(?<=` / `(?<!`、反向引用 `\1` 和 `\k<name>`。
-- **`Aa` 区分大小写**、**`ab` 全词匹配**：与正则模式互斥；正则开启时点击 `ab` 会自动关闭正则并启用全词匹配。
-- 输入或选项变化后结果会淡化并提示「按 Enter 重新搜索」，避免误触发大范围检索。
+- **Normal mode**: splits the query on whitespace; a line must contain all terms (AND), and every occurrence of every term is highlighted.
+- **`.*` Regex mode**: the whole query is one regex; only the Rust regex subset is supported — lookbehind `(?<=` / `(?<!`, backreferences `\1`, and `\k<name>` are rejected.
+- **`Aa` Match Case** and **`ab` Match Whole Word**: mutually exclusive with regex; clicking `ab` while regex is on turns regex off and enables whole-word matching.
+- After the query or options change, results fade and show "press Enter to search again" to avoid accidental broad searches.
 
-### 结果面板
+### Results panel
 
-- 结果按文件分组，文件行显示路径与命中次数；命中行带行号与高亮。
-- 每组组头包含关键词、选项徽标、范围、命中数/文件数与耗时；点击组头折叠或展开。
-- 右键菜单支持：打开、复制路径、复制匹配内容、在资源管理器中显示、重新搜索该组、复制结果、删除该组、折叠/展开全部、清空结果。
-- 结果总量默认上限 100,000；触顶后可在摘要行「提高上限（本次）」把上限放大 2 倍，最多 4 倍。
-- 单文件最多展示行数默认不限制（`wesearch.maxMatchesPerFile = 0`）；长行只保留命中附近的窗口文本，避免占用过多内存。
-- 搜索过程中可随时取消；被跳过的文件（二进制、超大、无权限、非 UTF-8）可在摘要行点击「N 个文件已跳过」查看明细。
+- Results are grouped by file; file rows show the path and match count; match rows show line numbers and highlights.
+- Each group header shows the query, option badges, scope, match/file counts, and elapsed time; click the header to collapse or expand.
+- The context menu supports: open, copy path, copy matched text, reveal in Explorer, rerun this group, copy results, delete this group, collapse/expand all, and clear results.
+- Total results default to 100,000; when the limit is reached, "Raise limit (this session)" in the summary row doubles it, up to 4×.
+- The per-file line limit is unlimited by default (`wesearch.maxMatchesPerFile = 0`); long lines keep only a window around the matches to reduce memory usage.
+- Cancel a running search at any time; skipped files (binary, too large, permission denied, non-UTF-8) are listed under "N files skipped" in the summary row.
 
-### 常用键盘操作
+### Keyboard shortcuts
 
-| 操作 | 快捷键 / 按键 |
+| Action | Shortcut / key |
 | --- | --- |
-| 打开搜索面板 | `Cmd+Alt+F` / `Ctrl+Alt+F` |
-| 重新搜索 | `Cmd+Alt+Shift+F` / `Ctrl+Alt+Shift+F` |
-| 开始搜索 | `Enter` |
-| 切换大小写 / 全词 / 正则 | `Alt+C` / `Alt+W` / `Alt+R` |
-| 历史记录 | 输入框为空时 `↑` / `↓`，`Enter` 选择，`Esc` 关闭 |
-| 结果树导航 | `↑` `↓` `Home` `End` `PageUp` `PageDown`；`←` `→` 折叠/展开；`Enter` 打开 |
-| 复制命中内容 / 复制文件路径 | `Ctrl/Cmd+C` / `Ctrl/Cmd+Shift+C`（组头为整组结果） |
-| 关闭菜单 / 历史 | `Esc` |
+| Open the search panel | `Cmd+Alt+F` / `Ctrl+Alt+F` |
+| Rerun search | `Cmd+Alt+Shift+F` / `Ctrl+Alt+Shift+F` |
+| Start search | `Enter` |
+| Toggle case / whole word / regex | `Alt+C` / `Alt+W` / `Alt+R` |
+| History | `↑` / `↓` when the input is empty; `Enter` to select; `Esc` to close |
+| Result tree navigation | `↑` `↓` `Home` `End` `PageUp` `PageDown`; `←` `→` collapse/expand; `Enter` open |
+| Copy match text / copy file path | `Ctrl/Cmd+C` / `Ctrl/Cmd+Shift+C` (group header copies the whole group) |
+| Close menu / history | `Esc` |
 
-## 设置
+## Settings
 
-| 设置项 | 默认值 | 说明 |
+| Setting | Default | Description |
 | --- | --- | --- |
-| `wesearch.includeSubdirectories` | `true` | 目录范围默认是否包含子目录 |
-| `wesearch.respectExcludeRules` | `true` | 是否遵循 `.gitignore`、`search.exclude`、`files.exclude` 与 `wesearch.excludeGlobs` |
-| `wesearch.maxResults` | `100000` | 结果总数上限（最小 100） |
-| `wesearch.maxMatchesPerFile` | `0` | 单文件最多展示的命中行数，0 表示不限制 |
-| `wesearch.maxFileSizeKB` | `2048` | 超过该大小的文件跳过（KB） |
-| `wesearch.excludeGlobs` | `[]` | 额外排除的 glob（相对工作区根） |
-| `wesearch.fileExtensions` | `[]` | 只纳入这些扩展名；留空表示全部文本文件 |
+| `wesearch.includeSubdirectories` | `true` | Whether folder scopes include subdirectories by default |
+| `wesearch.respectExcludeRules` | `true` | Whether to respect `.gitignore`, `search.exclude`, `files.exclude`, and `wesearch.excludeGlobs` |
+| `wesearch.maxResults` | `100000` | Total result limit (minimum 100) |
+| `wesearch.maxMatchesPerFile` | `0` | Maximum matching lines shown per file; 0 means unlimited |
+| `wesearch.maxFileSizeKB` | `2048` | Files larger than this are skipped (KB) |
+| `wesearch.excludeGlobs` | `[]` | Additional exclude globs (relative to the workspace root) |
+| `wesearch.fileExtensions` | `[]` | Only include these extensions; leave empty for all text files |
 
-## 命令
+## Commands
 
-| 命令 | 标题 |
-| --- | --- |
-| `wesearch.open` | WeSearch: 打开搜索面板 |
-| `wesearch.searchInFolder` | WeSearch: 在此目录中搜索… |
-| `wesearch.searchInFile` | WeSearch: 在此文件中搜索… |
-| `wesearch.searchInFiles` | WeSearch: 在选中的文件中搜索… |
-| `wesearch.searchSelection` | WeSearch: 搜索所选内容 |
-| `wesearch.rerun` | WeSearch: 重新搜索 |
-| `wesearch.collapseAll` | WeSearch: 全部折叠/展开 |
-| `wesearch.clearResults` | WeSearch: 清空结果 |
-| `wesearch.cancel` | WeSearch: 取消搜索 |
+The extension UI is currently in Chinese; the "Title in VS Code" column shows the exact label.
 
-## 构建、测试与发布产物
+| Command | Title in VS Code | Description |
+| --- | --- | --- |
+| `wesearch.open` | `WeSearch: 打开搜索面板` | Open the search panel |
+| `wesearch.searchInFolder` | `WeSearch: 在此目录中搜索…` | Search in this folder |
+| `wesearch.searchInFile` | `WeSearch: 在此文件中搜索…` | Search in this file |
+| `wesearch.searchInFiles` | `WeSearch: 在选中的文件中搜索…` | Search in the selected files |
+| `wesearch.searchSelection` | `WeSearch: 搜索所选内容` | Search the current selection |
+| `wesearch.rerun` | `WeSearch: 重新搜索` | Rerun search |
+| `wesearch.collapseAll` | `WeSearch: 全部折叠/展开` | Collapse/expand all |
+| `wesearch.clearResults` | `WeSearch: 清空结果` | Clear results |
+| `wesearch.cancel` | `WeSearch: 取消搜索` | Cancel search |
 
-**约定：所有编译与发布产物统一放在仓库根目录的 `outputs/` 下，不提交到版本库。** 源码目录保持干净，`outputs/` 已加入 `.gitignore`，打包时再由 `.vscodeignore` 只挑出运行所需文件。
+## Build, test, and release artifacts
+
+**Convention: all build and release artifacts go under `outputs/` at the repository root and are not committed.** The source tree stays clean; `outputs/` is in `.gitignore`, and `.vscodeignore` selects only the files needed at runtime when packaging.
 
 ```text
 outputs/
-├── extension.js              # 扩展入口（package.json 的 main）
+├── extension.js              # extension entry (package.json main)
 ├── extension.js.map
-├── testHarness.js            # 引擎单元测试入口
+├── testHarness.js            # engine unit test entry
 ├── testHarness.js.map
 ├── integration/
-│   └── index.js              # VS Code Extension Host 集成测试入口
-└── wesearch-<version>.vsix   # npm run package 的发布产物
+│   └── index.js              # VS Code Extension Host integration test entry
+└── wesearch-<version>.vsix   # release artifact from npm run package
 ```
 
-常用命令：
+Common commands:
 
 ```bash
 npm install
-npm run typecheck    # tsc --noEmit，不产生文件
-npm run build        # 清空 outputs/ 后由 esbuild 生成入口与测试产物
-npm run test:engine  # 引擎单测（33 项断言，不需要 VS Code）
-npm run package      # 构建并打包为 outputs/wesearch-<version>.vsix
-npm run clean        # 删除 outputs/
+npm run typecheck    # tsc --noEmit; writes no files
+npm run build        # clean outputs/ and build entries/tests with esbuild
+npm run test:engine  # engine unit tests (33 assertions, no VS Code required)
+npm run package      # build and package outputs/wesearch-<version>.vsix
+npm run clean        # remove outputs/
 ```
 
-`npm run build` 会生成 `outputs/extension.js`、`outputs/testHarness.js`、`outputs/integration/index.js`（均为 CJS，target Node 18，sourcemap 开启）。开发时可用 `npm run watch` 持续构建。
+`npm run build` produces `outputs/extension.js`, `outputs/testHarness.js`, and `outputs/integration/index.js` (all CJS, Node 18 target, sourcemaps enabled). Use `npm run watch` during development.
 
-### 集成测试（E2E）
+### Integration tests (E2E)
 
-在 Linux + X 显示环境、真实 VS Code Extension Host 中运行（39 项断言，并输出截图到 `/tmp/wesearch-e2e/`）：
+Run in a real VS Code Extension Host on Linux with an X display (39 assertions; screenshots are written to `/tmp/wesearch-e2e/`):
 
 ```bash
 npm run build
@@ -169,102 +175,104 @@ code --no-sandbox --disable-gpu --password-store=basic \
   --user-data-dir=/tmp/wesearch-ud --extensions-dir=/tmp/wesearch-ext \
   --extensionDevelopmentPath="$PWD" \
   --extensionTestsPath="$PWD/outputs/integration/index.js" \
-  <测试工作区>
+  <a test workspace>
 ```
 
-覆盖范围切换、忽略规则、正则与非法正则、中文/emoji 定位、结果跳转、过期态、空结果与多文件范围等主链路。
+Coverage includes scope switching, exclude rules, regex and invalid regex, Chinese/emoji positioning, result jumps, stale state, empty results, and multi-file scopes.
 
-### 发布到 Marketplace
+### Publishing to the Marketplace
 
-仓库通过 GitHub Actions + Marketplace Trusted Publishing（OIDC）发布，无需保存 PAT。
+The repository publishes through GitHub Actions + Marketplace Trusted Publishing (OIDC), with no stored PAT.
 
-首次配置：
+Initial setup:
 
-1. 在 [Marketplace 管理页](https://marketplace.visualstudio.com/manage) 创建 Publisher，ID 与 `package.json` 的 `publisher` 一致（当前为 `wesearch`）；
-2. 在 Publisher → Trusted Publishing 创建策略：Repository owner `SwallowJoe`、Repository `wesearch`、Workflow `publish.yml`、Environment 留空。
+1. Create a Publisher on the [Marketplace management page](https://marketplace.visualstudio.com/manage); its ID must match `publisher` in `package.json` (currently `wesearch`).
+2. In Publisher → Trusted Publishing, create a policy: Repository owner `SwallowJoe`, Repository `wesearch`, Workflow `publish.yml`, Environment empty.
 
-发布新版本：
+Publishing a new version:
 
-1. 修改 `package.json` 的 `version`（每次必须高于已发布版本）；
-2. 提交并推送；
-3. 在 GitHub Actions 手动运行 **Publish Extension**。
+1. Bump `version` in `package.json` (it must be higher than the published version).
+2. Commit and push.
+3. Manually run **Publish Extension** in GitHub Actions.
 
-工作流文件为 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)；首次发布也可以直接在 Marketplace 管理页上传 `outputs/wesearch-<version>.vsix`。
+The workflow is [`.github/workflows/publish.yml`](.github/workflows/publish.yml). For the first release you can also upload `outputs/wesearch-<version>.vsix` on the Marketplace management page.
 
-## 目录结构
+## Directory structure
 
 ```text
 .
 ├── src/
-│   ├── extension.ts             激活、命令注册、编辑器/配置事件
-│   ├── controller.ts            搜索编排：范围状态、执行/取消、建议、跳转、历史
-│   ├── scope.ts                 范围解析、描述、持久化与「跟随当前文件」
-│   ├── types.ts                 公共类型与 Webview 消息协议
+│   ├── extension.ts             activation, command registration, editor/config events
+│   ├── controller.ts            search orchestration: scope state, run/cancel, suggestions, jumps, history
+│   ├── scope.ts                 scope parsing, descriptions, persistence, and "follow current file"
+│   ├── types.ts                 shared types and webview message protocol
 │   ├── search/
-│   │   ├── enumerate.ts         文件枚举与剪枝（.gitignore / 排除规则）
-│   │   ├── contentSearch.ts     并发读取、逐行匹配、保序流式输出
-│   │   └── matcher.ts           普通/正则匹配器与正则子集校验
+│   │   ├── enumerate.ts         file enumeration and pruning (.gitignore / exclude rules)
+│   │   ├── contentSearch.ts     concurrent reads, line matching, ordered streaming output
+│   │   └── matcher.ts           normal/regex matchers and regex-subset validation
 │   ├── view/
-│   │   ├── provider.ts          WebviewViewProvider、消息队列与生命周期
-│   │   └── html.ts              Webview HTML 与 CSP
-│   ├── testHarness.ts           引擎单测
-│   └── integration/index.ts     Extension Host 集成测试
+│   │   ├── provider.ts          WebviewViewProvider, message queue, lifecycle
+│   │   └── html.ts              webview HTML and CSP
+│   ├── testHarness.ts           engine unit tests
+│   └── integration/index.ts     Extension Host integration tests
 ├── media/
-│   ├── main.js                  Webview 渲染与交互（虚拟滚动、折叠、菜单、键盘）
-│   ├── main.css                 仅使用 --vscode-* 主题变量
-│   ├── icon.png                 扩展图标（256×256）
-│   └── search.svg               面板图标
+│   ├── main.js                  webview rendering and interaction (virtual scrolling, folding, menus, keyboard)
+│   ├── main.css                 uses only --vscode-* theme variables
+│   ├── icon.png                 extension icon (256×256)
+│   └── search.svg               panel icon
 ├── docs/
-│   ├── prd.md                   PRD v1.0：需求、验收用例、发布计划
-│   └── ux-design.md             UX 设计稿 v0.2：布局、状态机、交互与视觉规格
-├── outputs/                     编译/发布产物（生成目录，不提交）
-├── .github/workflows/publish.yml  Marketplace 发布（OIDC）
-├── .vscode/                     调试与任务配置
-├── esbuild.mjs                  构建脚本（输出到 outputs/）
-├── package.json                 扩展清单、命令、设置与脚本
-├── tsconfig.json                TypeScript 配置（tsc --noEmit）
-├── .gitignore                   忽略依赖与 outputs/ 等
-├── .vscodeignore                控制 VSIX 打包内容
-├── CHANGELOG.md                 版本记录
+│   ├── prd.md                   PRD v1.0: requirements, acceptance cases, release plan
+│   └── ux-design.md             UX design v0.2: layout, state machine, interaction, visual specs
+├── outputs/                     build/release artifacts (generated, not committed)
+├── .github/workflows/publish.yml  Marketplace publishing (OIDC)
+├── .vscode/                     debug and task configuration
+├── esbuild.mjs                  build script (writes to outputs/)
+├── package.json                 extension manifest, commands, settings, scripts
+├── tsconfig.json                TypeScript config (tsc --noEmit)
+├── .gitignore                   ignores dependencies and outputs/
+├── .vscodeignore                controls VSIX contents
+├── README.md                    English documentation (default)
+├── README.zh-CN.md              Chinese documentation
+├── CHANGELOG.md                 version history
 └── LICENSE                      MIT
 ```
 
-## 实现说明
+## Implementation notes
 
-PRD 曾计划内置 ripgrep（`rg --json`）作为检索内核，当前实现改为**纯 Node 扫描器**（`src/search/contentSearch.ts` + `src/search/enumerate.ts`），原因：
+The PRD originally planned to use bundled ripgrep (`rg --json`) as the search engine. The current implementation uses a **pure Node scanner** (`src/search/contentSearch.ts` + `src/search/enumerate.ts`) because:
 
-1. **确定性进度**：逐文件处理才能给出「已扫描 / 总数」，ripgrep 的流式输出无法提供该计数；
-2. **可取消**：按文件、按行检查取消标记，取消后立即停止；
-3. **UTF-16 列号**：Node 字符串天然是 UTF-16，中文/emoji 前缀不需要从字节偏移换算，跳转列号零风险；
-4. **分发**：不打包平台相关二进制，VSIX 更小，三平台行为一致。
+1. **Deterministic progress**: processing files one by one is required to report "scanned / total"; ripgrep's streaming output cannot provide that count.
+2. **Cancellation**: cancellation is checked per file and per line, so a cancelled search stops immediately.
+3. **UTF-16 columns**: Node strings are UTF-16, so jump columns do not need conversion from byte offsets; Chinese/emoji prefixes are safe.
+4. **Distribution**: no platform-specific binary is bundled; the VSIX is smaller and behaves the same on all three platforms.
 
-实现要点：
+Implementation highlights:
 
-- 枚举时按目录剪枝：跳过 `.git/.hg/.svn/.bzr`、符号链接，逐级读取 `.gitignore`，并合并 `files.exclude`、`search.exclude` 与 `wesearch.excludeGlobs`；
-- 内容扫描 12 路并发读取，结果按枚举顺序流式发出（批量 20 个文件或 80ms 刷一次），列表不跳动；
-- 二进制嗅探前 8KB，非 UTF-8 文件计入「已跳过」，单文件异常不影响整体搜索；
-- Webview 使用 nonce + CSP 限制脚本与资源，样式全部基于 VS Code 主题变量；
-- 结果列表虚拟滚动（只渲染可视区），长行窗口化，并设有结果文本总量护栏。
+- Directory pruning during enumeration: skip `.git/.hg/.svn/.bzr` and symlinks, read `.gitignore` at each level, and merge `files.exclude`, `search.exclude`, and `wesearch.excludeGlobs`.
+- 12 concurrent readers; results are streamed in enumeration order (batches of 20 files or every 80 ms) so the list does not jump.
+- Binary sniffing for the first 8 KB; non-UTF-8 files are counted as skipped; a single file error does not abort the search.
+- The webview uses a nonce + CSP to restrict scripts and resources; all styles use VS Code theme variables.
+- Virtual scrolling renders only the visible rows, long lines are windowed, and a total result text guard limits memory usage.
 
-## 已知限制
+## Known limitations
 
-- 不支持 Web 版 VS Code 与虚拟工作区（仅处理 `file` scheme）；符号链接目录直接跳过。
-- 无索引：首次搜索依赖磁盘读取，超大仓库请结合进度、取消与结果上限使用。
-- 非 UTF-8 文件与二进制文件会被跳过，不会出现在结果中。
-- 正则能力限定在 Rust regex 子集内，不支持 lookbehind、反向引用。
-- 结果内二次筛选、排序、单文件折叠记忆、`Ctrl+Enter` 侧边打开、跳过明细导出等 P1 能力尚未实现。
-- 面板关闭后当前结果不保留（再次打开为空态），历史关键词会保留。
+- Web VS Code and virtual workspaces are not supported (only the `file` scheme); symlinked directories are skipped.
+- No index: the first search reads from disk; use progress, cancellation, and result limits on very large repositories.
+- Non-UTF-8 and binary files are skipped and do not appear in results.
+- Regex is limited to the Rust regex subset; lookbehind and backreferences are not supported.
+- P1 features are not implemented yet: filtering within results, sorting, per-file collapse memory, `Ctrl+Enter` to open to the side, and exporting skipped-file details.
+- Results are discarded when the panel is closed (reopening shows the empty state); search history is kept.
 
-## 文档
+## Documentation
 
-- [产品需求文档（PRD）](docs/prd.md)
-- [交互与 UI 设计稿](docs/ux-design.md)
-- [版本记录](CHANGELOG.md)
+- [Product requirements (PRD, Chinese)](docs/prd.md)
+- [UX and UI design (Chinese)](docs/ux-design.md)
+- [Changelog](CHANGELOG.md)
 
-## 反馈
+## Feedback
 
-问题与建议请提交到 [GitHub Issues](https://github.com/SwallowJoe/wesearch/issues)。
+Please report issues and suggestions on [GitHub Issues](https://github.com/SwallowJoe/wesearch/issues).
 
-## 许可证
+## License
 
 [MIT](LICENSE)
