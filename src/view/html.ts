@@ -15,7 +15,7 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
   ].join('; ');
 
   return /* html */ `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -42,26 +42,29 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
   <div class="search-row">
     <div class="search-box" id="searchBox">
       <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-      <input id="query" type="text" placeholder="搜索内容，Enter 开始…" aria-label="搜索内容" spellcheck="false" autocomplete="off">
-      <button class="clear-btn" id="clearQuery" title="清除" aria-label="清除关键词"><svg class="icon"><use href="#i-close"/></svg></button>
+      <input id="query" type="text" placeholder="Search text, press Enter to start…" aria-label="Search text" spellcheck="false" autocomplete="off"
+        data-i18n-placeholder="query.placeholder" data-i18n-aria-label="query.aria">
+      <button class="clear-btn" id="clearQuery" title="Clear" aria-label="Clear query"
+        data-i18n-title="query.clearTitle" data-i18n-aria-label="query.clearAria"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
-    <button class="opt" id="optCase" title="区分大小写 (Alt+C)" aria-pressed="false">Aa</button>
-    <button class="opt ab" id="optWord" title="全词匹配 (Alt+W)" aria-pressed="false">ab</button>
-    <button class="opt" id="optRegex" title="使用正则表达式 (Alt+R)" aria-pressed="false">.*</button>
+    <button class="opt" id="optCase" title="Match case (Alt+C)" aria-pressed="false" data-i18n-title="option.caseTitle">Aa</button>
+    <button class="opt ab" id="optWord" title="Match whole word (Alt+W)" aria-pressed="false" data-i18n-title="option.wordTitle">ab</button>
+    <button class="opt" id="optRegex" title="Use regular expression (Alt+R)" aria-pressed="false" data-i18n-title="option.regexTitle">.*</button>
   </div>
 
-  <div class="history" id="historyPanel" role="listbox" aria-label="搜索历史" hidden></div>
+  <div class="history" id="historyPanel" role="listbox" aria-label="Search history" data-i18n-aria-label="history.aria" hidden></div>
 
   <div class="scope-row">
-    <span class="scope-label">范围</span>
-    <button class="scope-chip" id="scopeChip" aria-haspopup="menu" aria-expanded="false" title="选择搜索范围">
+    <span class="scope-label" data-i18n="scope.label">Scope</span>
+    <button class="scope-chip" id="scopeChip" aria-haspopup="menu" aria-expanded="false" title="Choose search scope"
+      data-i18n-title="scope.chipTitle">
       <svg class="icon" id="chipIcon" aria-hidden="true"><use href="#i-folder"/></svg>
-      <span class="path" id="chipPath">工作区</span>
+      <span class="path" id="chipPath">Workspace</span>
       <span class="sub" id="chipSub"></span>
       <svg class="icon caret" aria-hidden="true"><use href="#i-chevron-down"/></svg>
     </button>
     <label class="inline-check" id="inlineSubdir" hidden>
-      <span class="checkbox" id="inlineSubdirBox" aria-hidden="true"></span><span>含子目录</span>
+      <span class="checkbox" id="inlineSubdirBox" aria-hidden="true"></span><span data-i18n="scope.includeSubdirs">Include subdirectories</span>
     </label>
     <span class="spacer"></span>
     <span class="scope-note" id="scopeNote"></span>
@@ -70,8 +73,8 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
   <div class="summary-row" id="summaryRow">
     <span id="summaryText"></span>
     <span class="spacer"></span>
-    <button class="btn primary" id="searchBtn" hidden>搜索</button>
-    <button class="btn" id="cancelBtn" hidden>取消</button>
+    <button class="btn primary" id="searchBtn" hidden data-i18n="action.search">Search</button>
+    <button class="btn" id="cancelBtn" hidden data-i18n="action.cancel">Cancel</button>
   </div>
 
   <div class="progress" id="progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -83,7 +86,7 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
     <span id="errorText"></span>
   </div>
 
-  <div class="results-viewport" id="viewport" role="tree" aria-label="搜索结果" tabindex="0">
+  <div class="results-viewport" id="viewport" role="tree" aria-label="Search results" data-i18n-aria-label="results.aria" tabindex="0">
     <div class="results-spacer" id="spacer"></div>
     <div class="results-rows" id="rows"></div>
   </div>
@@ -93,7 +96,7 @@ export function getWebviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri
   <div class="sr-only" id="srLive" role="status" aria-live="polite"></div>
 </div>
 
-<div class="popover" id="scopePopover" role="menu" aria-label="搜索范围" hidden></div>
+<div class="popover" id="scopePopover" role="menu" aria-label="Search scope" data-i18n-aria-label="scope.menuAria" hidden></div>
 <div class="ctxmenu" id="ctxMenu" role="menu" hidden></div>
 
 <script nonce="${nonce}" src="${mediaUri('main.js')}"></script>

@@ -1,3 +1,5 @@
+import type { Language } from './i18n';
+
 /** 公共类型：范围、搜索选项、结果、消息协议 */
 
 export type ScopeKind = 'workspace' | 'directory' | 'file' | 'files';
@@ -31,6 +33,8 @@ export type Scope = WorkspaceScope | DirectoryScope | FileScope | FilesScope;
 export interface ScopeInfo {
   kind: ScopeKind;
   label: string;
+  /** kind=file 时的文件名，供 webview 显示短标签 */
+  name?: string;
   subLabel?: string;
   includeSubdirectories?: boolean;
   follow?: boolean;
@@ -105,6 +109,13 @@ export interface Suggestion {
 
 /** ---------- Webview → 扩展 ---------- */
 
+export interface SettingsState {
+  respectExcludeRules: boolean;
+  includeSubdirectories: boolean;
+  excludeFolders: string[];
+  excludeExtensions: string[];
+}
+
 export type WebviewMessage =
   | { type: 'ready' }
   | { type: 'search'; query: string; options: SearchOptions }
@@ -118,6 +129,10 @@ export type WebviewMessage =
   | { type: 'revealInExplorer'; uri: string }
   | { type: 'openSettings' }
   | { type: 'setRespectExcludeRules'; value: boolean }
+  | { type: 'addExcludeFolder' }
+  | { type: 'addExcludeExtension' }
+  | { type: 'removeExcludeFolder'; path: string }
+  | { type: 'removeExcludeExtension'; extension: string }
   | { type: 'applySuggestion'; id: string }
   | { type: 'showSkipped' }
   | { type: 'rerun' }
@@ -131,14 +146,23 @@ export interface InitPayload {
   scope: ScopeInfo;
   query: string;
   options: SearchOptions;
-  settings: { respectExcludeRules: boolean; includeSubdirectories: boolean };
+  settings: SettingsState;
   history: HistoryItem[];
+  language: Language;
+  i18n: Record<string, string>;
 }
 
 export type ExtensionMessage =
   | { type: 'init'; payload: InitPayload }
   | { type: 'scope'; scope: ScopeInfo; reason?: 'follow' | 'user' }
-  | { type: 'searchStart'; runId: number; query: string; options: SearchOptions; scopeLabel: string }
+  | {
+      type: 'searchStart';
+      runId: number;
+      query: string;
+      options: SearchOptions;
+      scopeLabel: string;
+      scopeKind: ScopeKind;
+    }
   | { type: 'progress'; runId: number; scanned: number; total: number; found: number }
   | { type: 'append'; runId: number; files: FileResult[] }
   | {
@@ -153,6 +177,7 @@ export type ExtensionMessage =
   | { type: 'focusInput' }
   | { type: 'toggleCollapseAll' }
   | { type: 'options'; options: SearchOptions }
-  | { type: 'settings'; settings: { respectExcludeRules: boolean; includeSubdirectories: boolean } }
+  | { type: 'settings'; settings: SettingsState }
+  | { type: 'i18n'; messages: Record<string, string>; language: Language }
   | { type: 'history'; items: HistoryItem[] }
   | { type: 'query'; query: string };

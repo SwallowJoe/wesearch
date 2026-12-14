@@ -15,10 +15,24 @@ import ignore, { type Ignore } from 'ignore';
 import * as vscode from 'vscode';
 import type { Scope } from '../types';
 import type { SourceFile } from './contentSearch';
+import {
+  compileFolderRegexes,
+  matchesExcludeFolder,
+  matchesExcludeExtension,
+  matchesFolderRegex,
+  normalizeFolderPaths,
+  normalizeExtensions,
+} from './excludeRules';
 
 export interface EnumerateConfig {
   respectExcludeRules: boolean;
   excludeGlobs: string[];
+  /** 额外排除的文件后缀（如 `.map`、`.min.js`） */
+  excludeExtensions: string[];
+  /** 额外排除的文件夹相对路径（如 `src/generated`） */
+  excludeFolders: string[];
+  /** 匹配文件夹相对路径的正则，命中后整棵目录剪枝 */
+  excludeFolderRegex: string[];
   /** 为空表示全部文本文件；非空则只保留这些扩展名 */
   fileExtensions: string[];
   maxFiles: number;
@@ -43,6 +57,9 @@ export async function enumerateScope(
 ): Promise<EnumerateResult> {
   const result: EnumerateResult = { files: [], ignoredCount: 0, hitLimit: false, cancelled: false };
   const maxFiles = Math.min(cfg.maxFiles, MAX_FILES_HARD_LIMIT);
+  const excludeExtensions = cfg.respectExcludeRules ? normalizeExtensions(cfg.excludeExtensions) : [];
+  const excludeFolders = cfg.respectExcludeRules ? normalizeFolderPaths(cfg.excludeFolders) : [];
+  const folderRegexes = cfg.respectExcludeRules ? compileFolderRegexes(cfg.excludeFolderRegex) : [];
 
   if (scope.kind === 'file') {
     const file = toSourceFile(safeUri(scope.uri));
@@ -75,6 +92,10 @@ export async function enumerateScope(
       result,
       excludeMatcher,
       excludeBase: baseForExcludes,
+      rootBase: rootFsPath,
+      excludeExtensions,
+      excludeFolders,
+      folderRegexes,
       maxFiles,
     };
     const recursive = scope.kind === 'workspace' ? true : scope.kind === 'directory' ? scope.includeSubdirectories : false;
@@ -92,6 +113,10 @@ interface WalkState {
   result: EnumerateResult;
   excludeMatcher: Ignore;
   excludeBase: string;
+  rootBase: string;
+  excludeExtensions: string[];
+  excludeFolders: string[];
+  folderRegexes: RegExp[];
   maxFiles: number;
 }
 
@@ -146,6 +171,10 @@ async function walkDirectory(
       continue;
     }
     if (!entry.isFile()) continue;
+    if (matchesExcludeExtension(entry.name, state.excludeExtensions)) {
+      state.result.ignoredCount++;
+      continue;
+    }
     if (!matchesExtension(entry.name, state.cfg.fileExtensions)) continue;
 
     if (state.result.files.length >= state.maxFiles) {
@@ -158,6 +187,21 @@ async function walkDirectory(
 }
 
 function isExcluded(fullPath: string, isDir: boolean, layers: IgnoreLayer[], state: WalkState): boolean {
+  if (isDir && state.folderRegexes.length > 0) {
+    const relativeCandidates: string[] = [];
+    const fromBase = toPosix(path.relative(state.excludeBase, fullPath));
+    if (fromBase && !fromBase.startsWith('..')) relativeCandidates.push(fromBase);
+    const fromRoot = toPosix(path.relative(state.rootBase, fullPath));
+    if (fromRoot && !fromRoot.startsWith('..') && !relativeCandidates.includes(fromRoot)) {
+      relativeCandidates.push(fromRoot);
+    }
+    if (relativeCandidates.some((relative) => matchesFolderRegex(relative, state.folderRegexes))) {
+      return true;
+    }
+    if (relativeCandidates.some((relative) => matchesExcludeFolder(relative, state.excludeFolders))) {
+      return true;
+    }
+  }
   // 全局排除（files.exclude / search.exclude / excludeGlobs），相对工作区根
   const globalRel = toPosix(path.relative(state.excludeBase, fullPath));
   if (globalRel && !globalRel.startsWith('..') && matchIgnore(state.excludeMatcher, globalRel, isDir)) {
@@ -209,8 +253,8 @@ function buildGlobalMatcher(cfg: EnumerateConfig, resource?: vscode.Uri): Ignore
       '**/*.code-search': true,
     });
     patterns.push(...enabledPatterns(filesExclude), ...enabledPatterns(searchExclude));
+    patterns.push(...cfg.excludeGlobs);
   }
-  patterns.push(...cfg.excludeGlobs);
   return ignore().add(patterns);
 }
 

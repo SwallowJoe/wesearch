@@ -14,11 +14,19 @@
   const state = {
     scope: null,
     options: { caseSensitive: false, wholeWord: false, regex: false },
-    settings: { respectExcludeRules: true, includeSubdirectories: true },
+    settings: {
+      respectExcludeRules: true,
+      includeSubdirectories: true,
+      excludeFolders: [],
+      excludeExtensions: [],
+    },
+    popoverView: 'scope',
     phase: 'idle', // idle | searching | results | empty | cancelled | truncated | error | stale
     preStalePhase: 'results',
-    staleText: '关键词已修改，按 Enter 重新搜索',
+    staleText: '',
     query: '',
+    language: 'en',
+    i18n: {},
     // 每次搜索一个结果组，新的在前
     groups: [],
     groupSeq: 0,
@@ -68,6 +76,30 @@
 
   // ------------------------------------------------------------------ utils
   const post = (message) => vscode.postMessage(message);
+
+  function t(key, params = {}) {
+    const template = (state.i18n && state.i18n[key]) || key;
+    return template.replace(/\{(\w+)\}/g, (_match, name) => {
+      const value = params[name];
+      return value === undefined ? `{${name}}` : String(value);
+    });
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = state.language === 'zh-cn' ? 'zh-CN' : 'en';
+    for (const element of document.querySelectorAll('[data-i18n]')) {
+      element.textContent = t(element.getAttribute('data-i18n'));
+    }
+    for (const element of document.querySelectorAll('[data-i18n-placeholder]')) {
+      element.placeholder = t(element.getAttribute('data-i18n-placeholder'));
+    }
+    for (const element of document.querySelectorAll('[data-i18n-title]')) {
+      element.title = t(element.getAttribute('data-i18n-title'));
+    }
+    for (const element of document.querySelectorAll('[data-i18n-aria-label]')) {
+      element.setAttribute('aria-label', t(element.getAttribute('data-i18n-aria-label')));
+    }
+  }
 
   function escapeHtml(text) {
     return String(text)
@@ -122,11 +154,11 @@
     dom.chipPath.textContent = scope.label;
     dom.chipSub.textContent = scope.subLabel ? ` · ${scope.subLabel}` : '';
     dom.scopeChip.classList.toggle('invalid', Boolean(scope.invalid));
-    dom.scopeChip.title = scope.invalid ? scope.invalid : '选择搜索范围';
+    dom.scopeChip.title = scope.invalid ? scope.invalid : t('scope.chipTitle');
     dom.inlineSubdir.hidden = scope.kind !== 'directory';
     dom.inlineSubdirBox.classList.toggle('on', Boolean(scope.includeSubdirectories));
     const stats = latestStats();
-    dom.scopeNote.textContent = stats ? `${num(stats.total)} 个文件` : '';
+    dom.scopeNote.textContent = stats ? t('summary.filesCount', { count: num(stats.total) }) : '';
   }
 
   // ------------------------------------------------------------------ 摘要行
@@ -136,39 +168,41 @@
     const stats = latestStats();
     dom.cancelBtn.hidden = phase !== 'searching';
     dom.searchBtn.hidden = phase !== 'stale';
-    dom.searchBtn.textContent = '搜索';
+    dom.searchBtn.textContent = t('action.search');
 
     let html = '';
     if (phase === 'searching') {
       const p = state.progress;
       html =
         p.total > 0
-          ? `<span class="strong">正在搜索 ${num(p.scanned)} / ${num(p.total)} 个文件</span><span class="dot">·</span>已找到 <span class="strong">${num(p.found)}</span> 个结果`
-          : `<span class="strong">正在枚举文件…</span><span class="dot">·</span>已找到 <span class="strong">${num(p.found)}</span> 个结果`;
+          ? t('summary.searching', { scanned: num(p.scanned), total: num(p.total), found: num(p.found) })
+          : t('summary.enumerating', { found: num(p.found) });
     } else if (phase === 'stale') {
       html = `<span class="stale">${escapeHtml(state.staleText)}</span>`;
     } else if (phase === 'error') {
-      html = `<span class="stale">关键词无效，结果未更新</span>`;
+      html = `<span class="stale">${escapeHtml(t('summary.invalid'))}</span>`;
     } else if (stats) {
-      const scope = group ? group.scopeLabel : '';
+      const dot = '<span class="dot">·</span>';
       if (phase === 'truncated') {
-        html = `<span class="warn">结果过多，已截断</span><span class="dot">·</span>显示 <span class="strong">${num(stats.occ)}</span> 个结果<span class="dot">·</span><button class="link" data-act="raise-limit">提高上限（本次）</button>`;
+        html = t('summary.truncated', { occ: num(stats.occ) });
       } else if (phase === 'cancelled') {
-        html = `已取消<span class="dot">·</span>已找到 <span class="strong">${num(stats.occ)}</span> 个结果（未完成）`;
+        html = t('summary.cancelled', { occ: num(stats.occ) });
       } else if (phase === 'empty') {
-        html = `<span class="strong">0</span> 个结果<span class="dot">·</span>${num(stats.scanned)} 个文件已扫描<span class="dot">·</span>${time(stats.elapsedMs)}`;
+        html = t('summary.empty', { scanned: num(stats.scanned), time: time(stats.elapsedMs) });
       } else {
-        const size = `<span class="strong">${num(stats.occ)}</span> 个结果<span class="dot">·</span><span class="strong">${num(stats.files)}</span> 个文件`;
-        const isSmallScope = scope.includes('文件');
+        const size = t('summary.size', { occ: num(stats.occ), files: num(stats.files) });
+        const isSmallScope = group && (group.scopeKind === 'file' || group.scopeKind === 'files');
         html = isSmallScope
-          ? `${size}<span class="dot">·</span>耗时 ${time(stats.elapsedMs)}`
-          : `${size}<span class="dot">·</span>${num(stats.scanned)} 个文件已扫描<span class="dot">·</span>${time(stats.elapsedMs)}`;
+          ? `${size}${dot}${t('summary.elapsed', { time: time(stats.elapsedMs) })}`
+          : `${size}${dot}${t('summary.scanned', { count: num(stats.scanned) })}${dot}${t('summary.elapsed', { time: time(stats.elapsedMs) })}`;
       }
       if (stats.skipped > 0) {
-        html += `<span class="dot">·</span><button class="link" data-act="show-skipped">${num(stats.skipped)} 个文件已跳过</button>`;
+        html += `${dot}<button class="link" data-act="show-skipped">${escapeHtml(
+          t('summary.skipped', { count: num(stats.skipped) })
+        )}</button>`;
       }
       if (state.groups.length > 1) {
-        html += `<span class="dot">·</span>历史 ${state.groups.length} 组`;
+        html += `${dot}${escapeHtml(t('summary.groups', { count: state.groups.length }))}`;
       }
     }
     dom.summaryText.innerHTML = html;
@@ -182,11 +216,11 @@
       rows.push({ kind: 'group', group, groupIndex });
       if (group.collapsed) return;
       if (group.status === 'searching' && group.files.length === 0) {
-        rows.push({ kind: 'note', group, groupIndex, text: '正在搜索…' });
+        rows.push({ kind: 'note', group, groupIndex, text: t('group.searching') });
         return;
       }
       if (group.status === 'empty') {
-        rows.push({ kind: 'note', group, groupIndex, text: `没有找到 “${group.query}”` });
+        rows.push({ kind: 'note', group, groupIndex, text: t('group.noResults', { query: group.query }) });
         for (const suggestion of group.suggestions || []) {
           rows.push({ kind: 'suggest', group, groupIndex, suggestion });
         }
@@ -253,13 +287,18 @@
         .join(' ');
       let meta = '';
       if (group.status === 'searching') {
-        meta = `正在搜索…${state.progress.total ? ` ${num(state.progress.scanned)} / ${num(state.progress.total)}` : ''}`;
+        meta = state.progress.total
+          ? t('group.searchingProgress', {
+              scanned: num(state.progress.scanned),
+              total: num(state.progress.total),
+            })
+          : t('group.searching');
       } else if (group.status === 'empty') {
-        meta = `0 个结果 · 已扫描 ${num(group.stats?.scanned ?? 0)} 个文件`;
+        meta = t('group.emptyMeta', { scanned: num(group.stats?.scanned ?? 0) });
       } else if (group.stats) {
-        meta = `${num(group.stats.occ)} 个结果 · ${num(group.stats.files)} 个文件`;
-        if (group.status === 'cancelled') meta += ' · 已取消';
-        if (group.status === 'truncated') meta += ' · 已截断';
+        meta = t('group.meta', { occ: num(group.stats.occ), files: num(group.stats.files) });
+        if (group.status === 'cancelled') meta += ` · ${t('group.cancelled')}`;
+        if (group.status === 'truncated') meta += ` · ${t('group.truncated')}`;
       }
       return `<div class="row group-row${group.collapsed ? ' collapsed' : ''}${group.id === state.currentGroupId ? ' current' : ''}${rowDimClass(row.groupIndex)}" data-row="${index}" data-group="${row.groupIndex}" role="treeitem" aria-expanded="${!group.collapsed}">
         <span class="twist" data-act="toggle-group" data-group="${row.groupIndex}">${icon('i-chevron-right')}</span>
@@ -289,15 +328,23 @@
         <span class="fname">${escapeHtml(file.name)}</span>
         <span class="dirname">${escapeHtml(file.dir)}</span>
         <span class="spacer"></span>
-        <span class="count" title="${num(file.occurrences)} 处匹配">${num(file.occurrences)}</span>
+        <span class="count" title="${escapeHtml(
+          t('row.matchesTitle', { count: num(file.occurrences) })
+        )}">${num(file.occurrences)}</span>
         <span class="row-actions">
-          <button data-act="open-file" data-group="${row.groupIndex}" data-file="${row.fileIndex}" title="打开">${icon('i-open')}</button>
-          <button data-act="copy-path" data-group="${row.groupIndex}" data-file="${row.fileIndex}" title="复制路径">${icon('i-copy')}</button>
+          <button data-act="open-file" data-group="${row.groupIndex}" data-file="${row.fileIndex}" title="${escapeHtml(
+            t('row.openTitle')
+          )}">${icon('i-open')}</button>
+          <button data-act="copy-path" data-group="${row.groupIndex}" data-file="${row.fileIndex}" title="${escapeHtml(
+            t('row.copyPathTitle')
+          )}">${icon('i-copy')}</button>
         </span>
       </div>`;
     }
     if (row.kind === 'more') {
-      return `<div class="row more-row${rowDimClass(row.groupIndex)}" data-row="${index}" data-group="${row.groupIndex}" data-file="${row.fileIndex}" data-act="open-file">还有更多匹配，在文件中查看</div>`;
+      return `<div class="row more-row${rowDimClass(row.groupIndex)}" data-row="${index}" data-group="${row.groupIndex}" data-file="${row.fileIndex}" data-act="open-file">${escapeHtml(
+        t('row.more')
+      )}</div>`;
     }
     const match = row.match;
     const ranges = match.ranges && match.ranges.length ? match.ranges : [[0, 0]];
@@ -319,27 +366,27 @@
     if (state.phase === 'idle') {
       if (scope && scope.invalid) {
         panel.innerHTML = `<div class="glyph">${icon('i-search')}</div>
-          <h3>无法搜索当前范围</h3>
+          <h3>${escapeHtml(t('empty.invalidTitle'))}</h3>
           <p>${escapeHtml(scope.invalid)}</p>
-          <button class="primary-btn" data-act="change-scope">更改范围</button>`;
+          <button class="primary-btn" data-act="change-scope">${escapeHtml(t('empty.changeScope'))}</button>`;
         return;
       }
       panel.innerHTML = `<div class="glyph">${icon('i-search')}</div>
-        <h3>搜索文件内容</h3>
-        <p>输入关键词后按 <span class="kbd">Enter</span> 开始；每次搜索的结果都会保留为可折叠的结果组</p>
+        <h3>${escapeHtml(t('empty.idleTitle'))}</h3>
+        <p>${t('empty.idleHint')}</p>
         <div class="hint-block">
-          <div>当前范围：<span class="k">${escapeHtml(scope ? scope.label : '工作区')}</span></div>
-          <div>在资源管理器右键文件 / 文件夹可直接搜索</div>
-          <div>选中文本后按 <span class="kbd">Ctrl</span>+<span class="kbd">Alt</span>+<span class="kbd">F</span></div>
+          <div>${t('empty.currentScope', { scope: escapeHtml(scope ? scope.label : t('scope.workspace')) })}</div>
+          <div>${escapeHtml(t('empty.contextHint'))}</div>
+          <div>${t('empty.selectionHint')}</div>
         </div>
-        <button class="primary-btn" data-act="change-scope">更改范围</button>
+        <button class="primary-btn" data-act="change-scope">${escapeHtml(t('empty.changeScope'))}</button>
         ${renderIdleHistory()}`;
       return;
     }
     if (state.phase === 'error') {
       panel.innerHTML = `<div class="glyph">${icon('i-error')}</div>
-        <h3>无法执行搜索</h3>
-        <p>${escapeHtml(dom.errorText.textContent || '请修正关键词后重试')}</p>`;
+        <h3>${escapeHtml(t('empty.errorTitle'))}</h3>
+        <p>${escapeHtml(dom.errorText.textContent || t('empty.errorHint'))}</p>`;
       return;
     }
     panel.hidden = true;
@@ -351,10 +398,14 @@
       .slice(0, 5)
       .map(
         (item, index) =>
-          `<div class="suggest-row"><span class="txt">${escapeHtml(item.query)}</span><button data-act="history-item" data-index="${index}">搜索</button></div>`
+          `<div class="suggest-row"><span class="txt">${escapeHtml(item.query)}</span><button data-act="history-item" data-index="${index}">${escapeHtml(
+            t('action.search')
+          )}</button></div>`
       )
       .join('');
-    return `<div class="suggest" style="margin-top:12px"><div class="h-head" style="padding:0 0 4px">最近搜索</div>${rows}</div>`;
+    return `<div class="suggest" style="margin-top:12px"><div class="h-head" style="padding:0 0 4px">${escapeHtml(
+      t('empty.recentSearches')
+    )}</div>${rows}</div>`;
   }
 
   function renderProgress() {
@@ -378,7 +429,7 @@
     dom.optCase.setAttribute('aria-pressed', String(state.options.caseSensitive));
     dom.optWord.classList.toggle('on', state.options.wholeWord);
     dom.optWord.setAttribute('aria-pressed', String(state.options.wholeWord));
-    dom.optWord.title = state.options.regex ? '全词匹配（点击后关闭正则）' : '全词匹配 (Alt+W)';
+    dom.optWord.title = state.options.regex ? t('option.wordRegexTitle') : t('option.wordTitle');
     dom.optRegex.classList.toggle('on', state.options.regex);
     dom.optRegex.setAttribute('aria-pressed', String(state.options.regex));
   }
@@ -418,9 +469,9 @@
     if (!['results', 'truncated', 'cancelled'].includes(state.phase)) return;
     if (reason !== 'scope') {
       if (!isDirty()) return;
-      state.staleText = '关键词已修改，按 Enter 重新搜索';
+      state.staleText = t('stale.query');
     } else {
-      state.staleText = '搜索范围已变更，按 Enter 重新搜索';
+      state.staleText = t('stale.scope');
     }
     state.preStalePhase = state.phase;
     state.phase = 'stale';
@@ -591,13 +642,13 @@
     state.menu = { kind: 'row', groupIndex: row.groupIndex, rowIndex: state.rows.indexOf(row) };
     positionMenu(
       event,
-      `<div class="mi" data-act="menu-open">打开<span class="k">Enter</span></div>
-      <div class="mi" data-act="menu-copy-path">复制路径</div>
-      <div class="mi" data-act="menu-copy-content">复制匹配内容</div>
+      `<div class="mi" data-act="menu-open">${escapeHtml(t('menu.open'))}<span class="k">Enter</span></div>
+      <div class="mi" data-act="menu-copy-path">${escapeHtml(t('menu.copyPath'))}</div>
+      <div class="mi" data-act="menu-copy-content">${escapeHtml(t('menu.copyContent'))}</div>
       <div class="sep"></div>
-      <div class="mi" data-act="menu-reveal">在资源管理器中显示</div>
+      <div class="mi" data-act="menu-reveal">${escapeHtml(t('menu.reveal'))}</div>
       <div class="sep"></div>
-      <div class="mi" data-act="menu-clear-all">清空搜索结果</div>`
+      <div class="mi" data-act="menu-clear-all">${escapeHtml(t('menu.clearAll'))}</div>`
     );
   }
 
@@ -607,12 +658,14 @@
     state.menu = { kind: 'group', groupIndex, rowIndex: -1 };
     positionMenu(
       event,
-      `<div class="mi" data-act="menu-rerun">重新搜索该关键词</div>
-      <div class="mi" data-act="menu-copy-group">复制该组结果</div>
-      <div class="mi" data-act="menu-toggle-group">${group.collapsed ? '展开该组' : '折叠该组'}</div>
+      `<div class="mi" data-act="menu-rerun">${escapeHtml(t('menu.rerun'))}</div>
+      <div class="mi" data-act="menu-copy-group">${escapeHtml(t('menu.copyGroup'))}</div>
+      <div class="mi" data-act="menu-toggle-group">${escapeHtml(
+        group.collapsed ? t('menu.expandGroup') : t('menu.collapseGroup')
+      )}</div>
       <div class="sep"></div>
-      <div class="mi" data-act="menu-remove-group">删除该组结果</div>
-      <div class="mi" data-act="menu-clear-all">清空搜索结果</div>`
+      <div class="mi" data-act="menu-remove-group">${escapeHtml(t('menu.removeGroup'))}</div>
+      <div class="mi" data-act="menu-clear-all">${escapeHtml(t('menu.clearAll'))}</div>`
     );
   }
 
@@ -622,13 +675,21 @@
     const allCollapsed = hasGroups && state.groups.every((group) => group.collapsed);
     positionMenu(
       event,
-      `<div class="mi" data-act="menu-copy-latest"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>复制本次结果</div>
-      <div class="mi" data-act="menu-copy-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>复制全部结果</div>
+      `<div class="mi" data-act="menu-copy-latest"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>${escapeHtml(
+        t('menu.copyLatest')
+      )}</div>
+      <div class="mi" data-act="menu-copy-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>${escapeHtml(
+        t('menu.copyAll')
+      )}</div>
       <div class="sep"></div>
-      <div class="mi" data-act="menu-collapse-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>折叠全部结果</div>
-      <div class="mi" data-act="menu-expand-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>展开全部结果</div>
+      <div class="mi" data-act="menu-collapse-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>${escapeHtml(
+        t('menu.collapseAll')
+      )}</div>
+      <div class="mi" data-act="menu-expand-all"${hasGroups ? '' : ' aria-disabled="true" style="opacity:.45;pointer-events:none"'}>${escapeHtml(
+        t('menu.expandAll')
+      )}</div>
       <div class="sep"></div>
-      <div class="mi" data-act="menu-clear-all">清空搜索结果</div>`
+      <div class="mi" data-act="menu-clear-all">${escapeHtml(t('menu.clearAll'))}</div>`
     );
     void allCollapsed;
   }
@@ -661,8 +722,12 @@
         </div>`;
       })
       .join('');
-    dom.history.innerHTML = `<div class="h-head">最近搜索（${state.history.length}）</div>${items}
-      <div class="h-foot"><span>Enter 搜索 · Esc 关闭</span><button data-act="history-clear">清除历史</button></div>`;
+    dom.history.innerHTML = `<div class="h-head">${escapeHtml(
+      t('history.head', { count: state.history.length })
+    )}</div>${items}
+      <div class="h-foot"><span>${escapeHtml(t('history.footer'))}</span><button data-act="history-clear">${escapeHtml(
+        t('history.clear')
+      )}</button></div>`;
   }
 
   function openHistory() {
@@ -707,45 +772,135 @@
     dom.popover.style.top = `${top}px`;
   }
 
+  function exclusionCounts() {
+    const folders = Array.isArray(state.settings.excludeFolders) ? state.settings.excludeFolders.length : 0;
+    const extensions = Array.isArray(state.settings.excludeExtensions) ? state.settings.excludeExtensions.length : 0;
+    return { folders, extensions };
+  }
+
+  function renderExclusions() {
+    const folders = Array.isArray(state.settings.excludeFolders) ? state.settings.excludeFolders : [];
+    const extensions = Array.isArray(state.settings.excludeExtensions) ? state.settings.excludeExtensions : [];
+    const folderRows = folders.length
+      ? folders
+          .map(
+            (folder) =>
+              `<div class="excl-item">${icon('i-folder')}<span class="excl-path" title="${escapeHtml(
+                folder
+              )}">${escapeHtml(folder)}</span><button class="excl-remove" data-act="remove-exclude-folder" data-path="${escapeHtml(
+                folder
+              )}" title="${escapeHtml(t('scope.removeExclusion'))}">×</button></div>`
+          )
+          .join('')
+      : `<div class="excl-empty">${escapeHtml(t('scope.noFoldersExcluded'))}</div>`;
+    const extensionChips = extensions.length
+      ? extensions
+          .map(
+            (extension) =>
+              `<span class="chip"><span>${escapeHtml(
+                extension
+              )}</span><button data-act="remove-exclude-extension" data-extension="${escapeHtml(
+                extension
+              )}" title="${escapeHtml(t('scope.removeExclusion'))}">×</button></span>`
+          )
+          .join('')
+      : `<div class="excl-empty">${escapeHtml(t('scope.noExtensionsExcluded'))}</div>`;
+    return `
+      <div class="excl-panel">
+        <div class="excl-section">
+          <div class="excl-head"><span>${escapeHtml(t('scope.excludeFolders'))}</span><button data-act="add-exclude-folder">+ ${escapeHtml(
+            t('scope.addExcludeFolder')
+          )}</button></div>
+          <div class="excl-list">${folderRows}</div>
+        </div>
+        <div class="excl-section">
+          <div class="excl-head"><span>${escapeHtml(t('scope.excludeExtensions'))}</span><button data-act="add-exclude-extension">+ ${escapeHtml(
+            t('scope.addExcludeExtension')
+          )}</button></div>
+          <div class="chips excl-chips">${extensionChips}</div>
+        </div>
+        <button class="excl-advanced" data-act="open-settings">${escapeHtml(t('scope.advancedRegex'))}</button>
+      </div>`;
+  }
+
   function renderPopover() {
-    const scope = state.scope || { kind: 'workspace', label: '工作区' };
+    if (state.popoverView === 'exclusions') {
+      const applies = state.scope && (state.scope.kind === 'workspace' || state.scope.kind === 'directory');
+      dom.popover.innerHTML = `
+        <div class="excl-view-head">
+          <button class="excl-back" data-act="exclusions-back" title="${escapeHtml(t('scope.back'))}">←</button>
+          <span>${escapeHtml(t('scope.exclusions'))}</span>
+        </div>
+        <div class="excl-view">${renderExclusions()}</div>
+        <div class="pop-foot">${icon('i-search')}${escapeHtml(
+          t(applies ? 'scope.exclusionsFooter' : 'scope.exclusionsFooterExplicit')
+        )}</div>`;
+      return;
+    }
+    const scope = state.scope || { kind: 'workspace', label: t('scope.workspace') };
     const isDir = scope.kind === 'directory';
-    const dirPath = isDir ? scope.label : state.lastDirectoryUri ? '上次使用的目录' : '未选择目录';
+    const dirPath = isDir
+      ? scope.label
+      : state.lastDirectoryUri
+        ? t('scope.directoryLast')
+        : t('scope.directoryNone');
     const filesCount = state.lastFilesUris.length;
-    const fileLabel = scope.kind === 'file' ? scope.label.replace(/^当前文件 · /, '') : '当前编辑器文件';
+    const fileLabel = scope.kind === 'file' ? scope.name || scope.label : t('scope.currentEditorFile');
+    const counts = exclusionCounts();
     dom.popover.innerHTML = `
-      <div class="pop-head">搜索范围</div>
+      <div class="pop-head">${escapeHtml(t('scope.head'))}</div>
       <div class="pop-item ${scope.kind === 'workspace' ? 'selected' : ''}" data-act="scope-mode" data-mode="workspace" role="menuitemradio" aria-checked="${scope.kind === 'workspace'}">
-        <span class="radio"></span><span class="label">整个工作区</span>
+        <span class="radio"></span><span class="label">${escapeHtml(t('scope.workspaceEntire'))}</span>
       </div>
       <div class="pop-item ${isDir ? 'selected' : ''}" data-act="scope-mode" data-mode="directory" role="menuitemradio" aria-checked="${isDir}">
-        <span class="radio"></span><span class="label">指定目录</span>
+        <span class="radio"></span><span class="label">${escapeHtml(t('scope.directory'))}</span>
       </div>
       <div class="pop-sub">
-        <div class="pathline">${icon('i-folder')}<span>${escapeHtml(dirPath)}</span><button class="change" data-act="pick-folder">更换…</button></div>
-        <div class="check-row" data-act="toggle-subdir"><span class="checkbox ${state.settings.includeSubdirectories === false || (isDir && !scope.includeSubdirectories) ? '' : 'on'}"></span><span>含子目录</span></div>
+        <div class="pathline">${icon('i-folder')}<span>${escapeHtml(dirPath)}</span><button class="change" data-act="pick-folder">${escapeHtml(
+          t('scope.changeDir')
+        )}</button></div>
+        <div class="check-row" data-act="toggle-subdir"><span class="checkbox ${state.settings.includeSubdirectories === false || (isDir && !scope.includeSubdirectories) ? '' : 'on'}"></span><span>${escapeHtml(
+          t('scope.includeSubdirs')
+        )}</span></div>
       </div>
       <div class="pop-item ${scope.kind === 'file' ? 'selected' : ''}" data-act="scope-mode" data-mode="file" role="menuitemradio" aria-checked="${scope.kind === 'file'}">
-        <span class="radio"></span><span class="label">当前文件</span><span class="meta">${escapeHtml(fileLabel)}</span>
+        <span class="radio"></span><span class="label">${escapeHtml(t('scope.currentFile'))}</span><span class="meta">${escapeHtml(
+          fileLabel
+        )}</span>
       </div>
       <div class="pop-item ${scope.kind === 'files' ? 'selected' : ''}" data-act="scope-mode" data-mode="files" role="menuitemradio" aria-checked="${scope.kind === 'files'}">
-        <span class="radio"></span><span class="label">已选文件</span><span class="meta">${filesCount} 个文件</span>
+        <span class="radio"></span><span class="label">${escapeHtml(t('scope.selectedFiles'))}</span><span class="meta">${escapeHtml(
+          t('scope.filesCount', { count: filesCount })
+        )}</span>
       </div>
       <div class="pop-sub">
         <div class="chips">${state.lastFilesUris
           .slice(0, 6)
           .map(
             (uri) =>
-              `<span class="chip"><span>${escapeHtml(shortName(uri))}</span><button data-act="remove-file" data-uri="${escapeHtml(uri)}" title="移除">×</button></span>`
+              `<span class="chip"><span>${escapeHtml(shortName(uri))}</span><button data-act="remove-file" data-uri="${escapeHtml(
+                uri
+              )}" title="${escapeHtml(t('scope.removeFile'))}">×</button></span>`
           )
           .join('')}${filesCount > 6 ? `<span class="chip"><span>+${filesCount - 6}</span></span>` : ''}</div>
-        <div class="check-row" data-act="pick-files"><span style="color:var(--vscode-textLink-foreground)">+ 管理文件…</span></div>
+        <div class="check-row" data-act="pick-files"><span style="color:var(--vscode-textLink-foreground)">${escapeHtml(
+          t('scope.manageFiles')
+        )}</span></div>
       </div>
       <div class="pop-sep"></div>
       <div style="padding:2px 12px 2px">
-        <div class="check-row" data-act="toggle-exclude"><span class="checkbox ${state.settings.respectExcludeRules ? 'on' : ''}"></span><span>遵循 .gitignore 与排除规则</span></div>
+        <div class="check-row" data-act="toggle-exclude"><span class="checkbox ${state.settings.respectExcludeRules ? 'on' : ''}"></span><span>${escapeHtml(
+          t('scope.respectExclude')
+        )}</span></div>
+        <div class="check-row excl-entry" data-act="open-exclusions">
+          <span class="excl-chevron">›</span>
+          <span>${escapeHtml(t('scope.exclusions'))}</span>
+          <span class="meta">${escapeHtml(
+            t('scope.exclusionsSummary', { folders: counts.folders, extensions: counts.extensions })
+          )}</span>
+        </div>
       </div>
-      <div class="pop-foot">${icon('i-search')}在资源管理器右键文件夹或多选文件，可直接开始搜索</div>`;
+      <div class="pop-foot">${icon('i-search')}${escapeHtml(t('scope.footer'))}</div>`;
   }
 
   function shortName(uriText) {
@@ -754,6 +909,7 @@
   }
 
   function openPopover() {
+    state.popoverView = 'scope';
     renderPopover();
     dom.popover.hidden = false;
     dom.scopeChip.setAttribute('aria-expanded', 'true');
@@ -763,6 +919,17 @@
   function closePopover() {
     dom.popover.hidden = true;
     dom.scopeChip.setAttribute('aria-expanded', 'false');
+    state.popoverView = 'scope';
+  }
+
+  function applySettings(settings) {
+    const value = settings || {};
+    state.settings = {
+      respectExcludeRules: value.respectExcludeRules !== false,
+      includeSubdirectories: value.includeSubdirectories !== false,
+      excludeFolders: Array.isArray(value.excludeFolders) ? value.excludeFolders : [],
+      excludeExtensions: Array.isArray(value.excludeExtensions) ? value.excludeExtensions : [],
+    };
   }
 
   // ------------------------------------------------------------------ 消息
@@ -772,12 +939,15 @@
     switch (message.type) {
       case 'init':
         state.scope = message.payload.scope;
+        state.language = message.payload.language || 'en';
+        state.i18n = message.payload.i18n || {};
+        applyStaticI18n();
         if (message.payload.scope.kind === 'directory' && message.payload.scope.uri) {
           state.lastDirectoryUri = message.payload.scope.uri;
         }
         if (Array.isArray(message.payload.scope.uris)) state.lastFilesUris = message.payload.scope.uris;
         state.options = message.payload.options;
-        state.settings = message.payload.settings;
+        applySettings(message.payload.settings);
         if (message.payload.query) {
           state.query = message.payload.query;
           dom.query.value = message.payload.query;
@@ -798,7 +968,7 @@
         if (['results', 'truncated', 'cancelled'].includes(state.phase) || state.phase === 'stale') {
           state.preStalePhase = 'results';
           state.phase = 'stale';
-          state.staleText = '搜索范围已变更，按 Enter 重新搜索';
+          state.staleText = t('stale.scope');
         }
         render();
         break;
@@ -810,6 +980,7 @@
           query: message.query,
           options: { ...message.options },
           scopeLabel: message.scopeLabel,
+          scopeKind: message.scopeKind,
           status: 'searching',
           files: [],
           collapsedFiles: new Set(),
@@ -863,8 +1034,8 @@
         render();
         announce(
           message.status === 'empty'
-            ? '没有找到结果'
-            : `找到 ${message.stats.occ} 个结果，共 ${message.stats.files} 个文件`
+            ? t('announce.empty')
+            : t('announce.done', { occ: message.stats.occ, files: message.stats.files })
         );
         break;
       }
@@ -874,7 +1045,7 @@
         state.errorText = message.message;
         dom.errorText.textContent = message.message;
         render();
-        announce(`搜索错误：${message.message}`);
+        announce(t('announce.error', { message: message.message }));
         break;
 
       case 'clear':
@@ -897,8 +1068,12 @@
         break;
 
       case 'settings':
-        state.settings = message.settings;
+        applySettings(message.settings);
         renderScope();
+        if (!dom.popover.hidden) {
+          renderPopover();
+          positionPopover();
+        }
         break;
 
       case 'query':
@@ -910,6 +1085,13 @@
       case 'history':
         state.history = Array.isArray(message.items) ? message.items : [];
         if (!dom.history.hidden) renderHistory();
+        break;
+
+      case 'i18n':
+        state.language = message.language || 'en';
+        state.i18n = message.messages || {};
+        applyStaticI18n();
+        render();
         break;
     }
   });
@@ -1231,6 +1413,36 @@
       }
       case 'toggle-exclude':
         post({ type: 'setRespectExcludeRules', value: !state.settings.respectExcludeRules });
+        closePopover();
+        return;
+      case 'open-exclusions':
+        state.popoverView = 'exclusions';
+        renderPopover();
+        positionPopover();
+        return;
+      case 'exclusions-back':
+        state.popoverView = 'scope';
+        renderPopover();
+        positionPopover();
+        return;
+      case 'add-exclude-folder':
+        post({ type: 'addExcludeFolder' });
+        return;
+      case 'add-exclude-extension':
+        post({ type: 'addExcludeExtension' });
+        return;
+      case 'remove-exclude-folder': {
+        const folder = action.dataset.path;
+        if (folder) post({ type: 'removeExcludeFolder', path: folder });
+        return;
+      }
+      case 'remove-exclude-extension': {
+        const extension = action.dataset.extension;
+        if (extension) post({ type: 'removeExcludeExtension', extension });
+        return;
+      }
+      case 'open-settings':
+        post({ type: 'openSettings' });
         closePopover();
         return;
       case 'remove-file': {

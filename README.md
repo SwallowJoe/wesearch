@@ -6,28 +6,24 @@
 
 It complements VS Code's built-in search: the built-in search targets the entire workspace and favors broad searches, while WeSearch starts from an explicit scope and is ideal for repeatedly searching a module, a folder, or a handful of files.
 
-> Current version **0.0.2** · Requires VS Code **≥ 1.85** · **MIT License**
+> Current version **0.0.3** · Requires VS Code **≥ 1.85** · **MIT License**
+>
+> The panel and messages default to English. Set `wesearch.language` to `zh-cn` for Chinese.
 
 ## Preview
 
-> Screenshots show the current Chinese UI.
-
 <p align="center">
-  <img src="docs/assets/wesearch_pannel.png" alt="WeSearch panel at the bottom" width="720">
+  <img src="docs/assets/wesearch-demo.gif" alt="WeSearch demo: searching inside code/github/wesearch" width="860">
   <br>
-  <sub>The WeSearch panel: type a query and press Enter; results are kept as groups</sub>
+  <sub>Searching the repository: type a query, press Enter, then open a result to jump to the matching line</sub>
 </p>
-
-| Search scope | Command Palette |
-| :---: | :---: |
-| <img src="docs/assets/wesearch_demo.png" alt="Search scope menu" width="500"> | <img src="docs/assets/wesearch_enter.png" alt="WeSearch commands in the Command Palette" width="360"> |
-| Workspace / folder / current file / selected files | WeSearch commands in the Command Palette |
 
 ## Features
 
 - **Scope first**: workspace / folder (subdirectories can be toggled inline) / current file (follows the editor) / selected files (snapshot). Searches default to the current file and fall back to the workspace when no searchable file is available.
 - **Multiple entry points**: keyboard shortcut, Command Palette, Explorer context menu (folder, single file, multi-selection), and editor context menu "Search Selection".
 - **Search options**: case sensitivity, whole-word matching, multi-term AND, and regular expressions (Rust regex subset; lookbehind and backreferences are rejected). Regex is on by default; syntax errors are shown inline and no search is started.
+- **Custom exclusions**: manage excluded folders and extra file extensions directly from the scope menu, or use advanced regexes for whole folders; changes re-run the current search immediately.
 - **Collapsible result groups**: each search creates a group, newest first; older groups collapse automatically and can be expanded later, up to 8 groups. Results are grouped by file with highlighted matches, virtual scrolling, and no per-file line limit by default.
 - **Click to jump**: opens or activates the target file, reveals the line, selects the match, and moves focus to the editor; shows an error if the file has been deleted.
 - **Controlled search**: Enter to run; changing the query, options, or scope only marks results as stale until you confirm; live progress (scanned / total), cancel anytime, and a detail view for skipped files.
@@ -49,10 +45,10 @@ Or build and install a VSIX from source:
 npm install
 npm run build        # compile to outputs/
 npm run package      # create outputs/wesearch-<version>.vsix
-code --install-extension outputs/wesearch-0.0.2.vsix   # adjust to the actual version
+code --install-extension outputs/wesearch-0.0.3.vsix   # adjust to the actual version
 ```
 
-After installation, press `Cmd+Alt+F` (macOS) or `Ctrl+Alt+F` (Windows / Linux) to open the panel, or run **WeSearch: 打开搜索面板** from the Command Palette.
+After installation, press `Cmd+Alt+F` (macOS) or `Ctrl+Alt+F` (Windows / Linux) to open the panel, or run **WeSearch: Open Search Panel** from the Command Palette.
 
 ### Debug from source
 
@@ -78,7 +74,7 @@ code --extensionDevelopmentPath="$PWD" <a test workspace>
 | Current file | Follows the active editor; only updates the scope and marks it stale, **never starts a search automatically** |
 | Selected files | Snapshots the items selected in the Explorer; mixed folder selections are expanded into their files |
 
-> Folder, single-file, and multi-file entry points are in the context menus: right-click a folder in the Explorer → **Search in This Folder…**; right-click one or more files → **Search in Selected Files…**; right-click an editor tab → **Search in This File…**. The current UI labels are in Chinese.
+> Folder, single-file, and multi-file entry points are in the context menus: right-click a folder in the Explorer → **Search in This Folder…**; right-click one or more files → **Search in Selected Files…**; right-click an editor tab → **Search in This File…**.
 
 ### Query syntax and options
 
@@ -114,28 +110,30 @@ code --extensionDevelopmentPath="$PWD" <a test workspace>
 | Setting | Default | Description |
 | --- | --- | --- |
 | `wesearch.includeSubdirectories` | `true` | Whether folder scopes include subdirectories by default |
-| `wesearch.respectExcludeRules` | `true` | Whether to respect `.gitignore`, `search.exclude`, `files.exclude`, and `wesearch.excludeGlobs` |
+| `wesearch.respectExcludeRules` | `true` | Whether to respect `.gitignore`, `search.exclude`, `files.exclude`, and the custom exclude settings |
 | `wesearch.maxResults` | `100000` | Total result limit (minimum 100) |
 | `wesearch.maxMatchesPerFile` | `0` | Maximum matching lines shown per file; 0 means unlimited |
 | `wesearch.maxFileSizeKB` | `2048` | Files larger than this are skipped (KB) |
 | `wesearch.excludeGlobs` | `[]` | Additional exclude globs (relative to the workspace root) |
+| `wesearch.excludeFolders` | `[]` | Folders to exclude (relative to the workspace root); managed from the scope menu |
+| `wesearch.excludeExtensions` | `[]` | Extra file extensions to exclude (for example `.map`, `.min.js`, or `map`) |
+| `wesearch.excludeFolderRegex` | `[]` | Regexes matched against folder paths (for example `(^|/)dist($|/)`); matching folders and their contents are excluded; invalid patterns are ignored |
 | `wesearch.fileExtensions` | `[]` | Only include these extensions; leave empty for all text files |
+| `wesearch.language` | `en` | Language for the panel and messages: `en` or `zh-cn` |
 
 ## Commands
 
-The extension UI is currently in Chinese; the "Title in VS Code" column shows the exact label.
-
 | Command | Title in VS Code | Description |
 | --- | --- | --- |
-| `wesearch.open` | `WeSearch: 打开搜索面板` | Open the search panel |
-| `wesearch.searchInFolder` | `WeSearch: 在此目录中搜索…` | Search in this folder |
-| `wesearch.searchInFile` | `WeSearch: 在此文件中搜索…` | Search in this file |
-| `wesearch.searchInFiles` | `WeSearch: 在选中的文件中搜索…` | Search in the selected files |
-| `wesearch.searchSelection` | `WeSearch: 搜索所选内容` | Search the current selection |
-| `wesearch.rerun` | `WeSearch: 重新搜索` | Rerun search |
-| `wesearch.collapseAll` | `WeSearch: 全部折叠/展开` | Collapse/expand all |
-| `wesearch.clearResults` | `WeSearch: 清空结果` | Clear results |
-| `wesearch.cancel` | `WeSearch: 取消搜索` | Cancel search |
+| `wesearch.open` | `WeSearch: Open Search Panel` | Open the search panel |
+| `wesearch.searchInFolder` | `WeSearch: Search in This Folder…` | Search in this folder |
+| `wesearch.searchInFile` | `WeSearch: Search in This File…` | Search in this file |
+| `wesearch.searchInFiles` | `WeSearch: Search in Selected Files…` | Search in the selected files |
+| `wesearch.searchSelection` | `WeSearch: Search Selection` | Search the current selection |
+| `wesearch.rerun` | `WeSearch: Rerun Search` | Rerun search |
+| `wesearch.collapseAll` | `WeSearch: Collapse/Expand All` | Collapse/expand all |
+| `wesearch.clearResults` | `WeSearch: Clear Results` | Clear results |
+| `wesearch.cancel` | `WeSearch: Cancel Search` | Cancel search |
 
 ## Build, test, and release artifacts
 
@@ -158,7 +156,7 @@ Common commands:
 npm install
 npm run typecheck    # tsc --noEmit; writes no files
 npm run build        # clean outputs/ and build entries/tests with esbuild
-npm run test:engine  # engine unit tests (33 assertions, no VS Code required)
+npm run test:engine  # engine unit tests (42 assertions, no VS Code required)
 npm run package      # build and package outputs/wesearch-<version>.vsix
 npm run clean        # remove outputs/
 ```
@@ -206,9 +204,11 @@ The workflow is [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
 │   ├── controller.ts            search orchestration: scope state, run/cancel, suggestions, jumps, history
 │   ├── scope.ts                 scope parsing, descriptions, persistence, and "follow current file"
 │   ├── types.ts                 shared types and webview message protocol
+│   ├── i18n.ts                  English/Chinese message dictionaries and language selection
 │   ├── search/
 │   │   ├── enumerate.ts         file enumeration and pruning (.gitignore / exclude rules)
 │   │   ├── contentSearch.ts     concurrent reads, line matching, ordered streaming output
+│   │   ├── excludeRules.ts      custom exclude extensions and folder regex helpers
 │   │   └── matcher.ts           normal/regex matchers and regex-subset validation
 │   ├── view/
 │   │   ├── provider.ts          WebviewViewProvider, message queue, lifecycle
@@ -221,6 +221,7 @@ The workflow is [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
 │   ├── icon.png                 extension icon (256×256)
 │   └── search.svg               panel icon
 ├── docs/
+│   ├── assets/wesearch-demo.gif  README demo GIF
 │   ├── prd.md                   PRD v1.0: requirements, acceptance cases, release plan
 │   └── ux-design.md             UX design v0.2: layout, state machine, interaction, visual specs
 ├── outputs/                     build/release artifacts (generated, not committed)
@@ -248,7 +249,7 @@ The PRD originally planned to use bundled ripgrep (`rg --json`) as the search en
 
 Implementation highlights:
 
-- Directory pruning during enumeration: skip `.git/.hg/.svn/.bzr` and symlinks, read `.gitignore` at each level, and merge `files.exclude`, `search.exclude`, and `wesearch.excludeGlobs`.
+- Directory pruning during enumeration: skip `.git/.hg/.svn/.bzr` and symlinks, read `.gitignore` at each level, merge `files.exclude` / `search.exclude` / `wesearch.excludeGlobs`, and apply custom exclude extensions and folder regexes.
 - 12 concurrent readers; results are streamed in enumeration order (batches of 20 files or every 80 ms) so the list does not jump.
 - Binary sniffing for the first 8 KB; non-UTF-8 files are counted as skipped; a single file error does not abort the search.
 - The webview uses a nonce + CSP to restrict scripts and resources; all styles use VS Code theme variables.

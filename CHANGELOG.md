@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.3 — 2026-12-15
+
+### 新增
+
+- 面板与运行时提示支持英文 / 中文切换，默认英文；通过 `wesearch.language` 设置切换为中文。
+- README 英文默认版、中文翻译，以及真实检索演示动图 `docs/assets/wesearch-demo.gif`。
+- 新增 `wesearch.excludeExtensions`（按后缀排除文件）与 `wesearch.excludeFolderRegex`（按正则整目录排除）。
+- 范围菜单新增可展开的排除面板：直接添加/移除文件夹和文件后缀，并保留高级正则入口。
+- 新增 `wesearch.excludeFolders` 设置，用于保存面板管理的文件夹排除路径。
+- 修改排除设置或切换「遵循排除规则」后，当前搜索结果会自动重跑。
+
 ## 0.0.2 — 2026-12-12
 
 ### 修复

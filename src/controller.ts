@@ -4,10 +4,13 @@
  */
 
 import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { getLanguage, getMessages, t, type Language } from './i18n';
 import { enumerateScope, type EnumerateConfig } from './search/enumerate';
 import { searchContent, type CancelToken, type ContentSearchHandlers } from './search/contentSearch';
 import { buildMatcher, validateRegex } from './search/matcher';
+import { normalizeExtension, normalizeExtensions, normalizeFolderPaths } from './search/excludeRules';
 import {
   activeSearchableFileUri,
   describeScope,
@@ -26,6 +29,7 @@ import type {
   SearchOptions,
   SearchStats,
   SearchStatus,
+  SettingsState,
   SkippedFile,
   Suggestion,
   WebviewMessage,
@@ -50,6 +54,7 @@ export class SearchController {
   private scope: Scope = { kind: 'workspace' };
   private query = '';
   private options: SearchOptions = { caseSensitive: false, wholeWord: false, regex: true };
+  private language: Language = 'en';
   private searchCount = 0;
   private respectExcludeRules = true;
   private includeSubdirectoriesDefault = true;
@@ -65,6 +70,9 @@ export class SearchController {
   private sequence = 0;
   private cancellation?: vscode.CancellationTokenSource;
   private lastSkipped: SkippedFile[] = [];
+  /** 结果面板当前是否展示过一次搜索（用于设置变更后即时重跑） */
+  private hasSearchResults = false;
+  private rerunTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -107,11 +115,10 @@ export class SearchController {
         scope: await describeScope(this.scope),
         query: this.query,
         options: this.options,
-        settings: {
-          respectExcludeRules: this.respectExcludeRules,
-          includeSubdirectories: this.includeSubdirectoriesDefault,
-        },
+        settings: this.settingsPayload(),
         history: this.history,
+        language: this.language,
+        i18n: getMessages(this.language),
       },
     };
   }
@@ -154,6 +161,18 @@ export class SearchController {
           break;
         case 'setRespectExcludeRules':
           await this.setRespectExcludeRules(message.value);
+          break;
+        case 'addExcludeFolder':
+          await this.addExcludeFolder();
+          break;
+        case 'addExcludeExtension':
+          await this.addExcludeExtension();
+          break;
+        case 'removeExcludeFolder':
+          await this.removeExcludeFolder(message.path);
+          break;
+        case 'removeExcludeExtension':
+          await this.removeExcludeExtension(message.extension);
           break;
         case 'applySuggestion':
           await this.applySuggestion(message.id);
@@ -199,11 +218,16 @@ export class SearchController {
     if (options.regex) {
       const invalid = validateRegex(trimmed);
       if (invalid) {
-        this.deps.post({ type: 'error', kind: 'regex', message: invalid });
+        const message =
+          invalid.key === 'regex.syntax'
+            ? t('regex.syntax', { message: invalid.message ?? '' })
+            : t(invalid.key);
+        this.deps.post({ type: 'error', kind: 'regex', message });
         return undefined;
       }
     }
 
+    this.hasSearchResults = true;
     const source = new vscode.CancellationTokenSource();
     this.cancellation = source;
     this.searching = true;
@@ -211,7 +235,7 @@ export class SearchController {
     await this.recordHistory(query, options);
     const scopeLabel = (await describeScope(this.scope)).label;
     const runId = ++this.runId;
-    this.deps.post({ type: 'searchStart', runId, query, options, scopeLabel });
+    this.deps.post({ type: 'searchStart', runId, query, options, scopeLabel, scopeKind: this.scope.kind });
 
     try {
       const enumeration = await enumerateScope(this.scope, this.enumerateConfig(), source.token);
@@ -328,6 +352,8 @@ export class SearchController {
     this.cancelActiveSearch();
     this.searching = false;
     this.lastSkipped = [];
+    this.hasSearchResults = false;
+    this.cancelRerun();
     this.deps.post({ type: 'clear' });
   }
 
@@ -433,7 +459,7 @@ export class SearchController {
       canSelectFiles: false,
       canSelectFolders: true,
       canSelectMany: false,
-      openLabel: '搜索此目录',
+      openLabel: t('dialog.searchFolder'),
     });
     if (!picked?.length) return;
     await this.setScope(
@@ -447,7 +473,7 @@ export class SearchController {
       canSelectFiles: true,
       canSelectFolders: false,
       canSelectMany: true,
-      openLabel: '搜索这些文件',
+      openLabel: t('dialog.searchFiles'),
     });
     if (!picked?.length) return;
     const uris = picked.filter((uri) => uri.scheme === 'file').map((uri) => uri.toString());
@@ -494,7 +520,7 @@ export class SearchController {
       await this.setScope({ kind: 'files', uris: unique(expanded.map((uri) => uri.toString())) });
       if (folders.length > 0) {
         void vscode.window.showInformationMessage(
-          `${folders.length} 个文件夹已展开为 ${expanded.length} 个文件（最多 5000 个/文件夹）。`
+          t('info.foldersExpanded', { folders: folders.length, files: expanded.length })
         );
       }
     } else if (files.length === 1) {
@@ -566,7 +592,7 @@ export class SearchController {
       });
       editor.revealRange(selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
     } catch (error) {
-      void vscode.window.showErrorMessage(`WeSearch: 无法打开文件（${messageOf(error)}）`);
+      void vscode.window.showErrorMessage(t('error.openFile', { message: messageOf(error) }));
     } finally {
       this.suppressFollow = Math.max(0, this.suppressFollow - 1);
     }
@@ -595,7 +621,7 @@ export class SearchController {
 
   private async showSkipped(): Promise<void> {
     if (this.lastSkipped.length === 0) {
-      void vscode.window.showInformationMessage('没有跳过任何文件。');
+      void vscode.window.showInformationMessage(t('info.noSkipped'));
       return;
     }
     const items = this.lastSkipped.slice(0, 300).map((item) => ({
@@ -603,43 +629,158 @@ export class SearchController {
       description: reasonLabel(item.reason),
       detail: item.detail,
     }));
-    await vscode.window.showQuickPick(items, { title: `已跳过 ${this.lastSkipped.length} 个文件`, matchOnDescription: true });
+    await vscode.window.showQuickPick(items, {
+      title: t('quickPick.skippedTitle', { count: this.lastSkipped.length }),
+      matchOnDescription: true,
+    });
   }
 
   private async setRespectExcludeRules(value: boolean): Promise<void> {
     this.respectExcludeRules = value;
     this.postSettings();
+    this.scheduleRerun();
+  }
+
+  private settingsPayload(): SettingsState {
+    const config = vscode.workspace.getConfiguration('wesearch');
+    return {
+      respectExcludeRules: this.respectExcludeRules,
+      includeSubdirectories: this.includeSubdirectoriesDefault,
+      excludeFolders: normalizeFolderPaths(config.get<string[]>('excludeFolders', [])),
+      excludeExtensions: normalizeExtensions(config.get<string[]>('excludeExtensions', [])),
+    };
   }
 
   private postSettings(): void {
-    this.deps.post({
-      type: 'settings',
-      settings: {
-        respectExcludeRules: this.respectExcludeRules,
-        includeSubdirectories: this.includeSubdirectoriesDefault,
+    this.deps.post({ type: 'settings', settings: this.settingsPayload() });
+  }
+
+  private async addExcludeFolder(): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false,
+      canSelectFolders: true,
+      canSelectMany: true,
+      openLabel: t('scope.excludeFolderDialog'),
+    });
+    if (!picked?.length) return;
+
+    const current = this.settingsPayload().excludeFolders;
+    const additions: string[] = [];
+    let outside = false;
+    let blocked = false;
+    for (const uri of picked) {
+      const relative = this.workspaceRelativeFolder(uri);
+      if (relative === undefined) {
+        outside = true;
+        continue;
+      }
+      if (!relative || this.isScopeRootOrParent(relative)) {
+        blocked = true;
+        continue;
+      }
+      if (!current.includes(relative) && !additions.includes(relative)) additions.push(relative);
+    }
+    if (outside) void vscode.window.showWarningMessage(t('scope.excludeFolderOutside'));
+    if (blocked) void vscode.window.showWarningMessage(t('scope.excludeFolderScopeRoot'));
+    if (additions.length > 0) {
+      await this.updateExclusionSetting('excludeFolders', [...current, ...additions]);
+    }
+  }
+
+  private async addExcludeExtension(): Promise<void> {
+    const current = this.settingsPayload().excludeExtensions;
+    const value = await vscode.window.showInputBox({
+      title: t('scope.excludeExtensionTitle'),
+      prompt: t('scope.excludeExtensionPrompt'),
+      placeHolder: t('scope.excludeExtensionPlaceholder'),
+      validateInput: (input) => {
+        const normalized = normalizeExtension(input);
+        if (!normalized) return t('scope.excludeExtensionInvalid');
+        if (current.includes(normalized)) return t('scope.excludeExtensionDuplicate');
+        return undefined;
       },
     });
+    if (!value) return;
+    const normalized = normalizeExtension(value);
+    if (!normalized) return;
+    await this.updateExclusionSetting('excludeExtensions', [...current, normalized]);
+  }
+
+  private async removeExcludeFolder(folder: string): Promise<void> {
+    const current = this.settingsPayload().excludeFolders;
+    const next = current.filter((item) => item !== folder);
+    if (next.length !== current.length) await this.updateExclusionSetting('excludeFolders', next);
+  }
+
+  private async removeExcludeExtension(extension: string): Promise<void> {
+    const current = this.settingsPayload().excludeExtensions;
+    const normalized = normalizeExtension(extension);
+    if (!normalized) return;
+    const next = current.filter((item) => item !== normalized);
+    if (next.length !== current.length) await this.updateExclusionSetting('excludeExtensions', next);
+  }
+
+  private workspaceRelativeFolder(uri: vscode.Uri): string | undefined {
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (!folder) return undefined;
+    const relative = path.relative(folder.uri.fsPath, uri.fsPath);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) return undefined;
+    return relative.split(path.sep).join('/');
+  }
+
+  private isScopeRootOrParent(relative: string): boolean {
+    if (this.scope.kind !== 'directory' || !this.scope.uri) return false;
+    const scopeUri = vscode.Uri.parse(this.scope.uri, true);
+    const folder = vscode.workspace.getWorkspaceFolder(scopeUri);
+    if (!folder) return false;
+    const scopeRelative = path
+      .relative(folder.uri.fsPath, scopeUri.fsPath)
+      .split(path.sep)
+      .join('/');
+    return scopeRelative === relative || scopeRelative.startsWith(`${relative}/`);
+  }
+
+  private async updateExclusionSetting(
+    key: 'excludeFolders' | 'excludeExtensions',
+    value: string[]
+  ): Promise<void> {
+    const config = vscode.workspace.getConfiguration('wesearch');
+    try {
+      await config.update(key, value, vscode.ConfigurationTarget.Workspace);
+    } catch {
+      await config.update(key, value, vscode.ConfigurationTarget.Global);
+    }
+    this.postSettings();
+    this.scheduleRerun();
   }
 
   private buildSuggestions(ignoredCount: number): Suggestion[] {
     const suggestions: Suggestion[] = [];
     if (this.scope.kind === 'directory' && !this.scope.includeSubdirectories) {
-      suggestions.push({ id: 'include-subdirs', text: '目录范围未包含子目录', button: '含子目录' });
+      suggestions.push({
+        id: 'include-subdirs',
+        text: t('suggest.includeSubdirs.text'),
+        button: t('suggest.includeSubdirs.button'),
+      });
     }
     if (this.options.caseSensitive) {
-      suggestions.push({ id: 'case', text: '当前开启了「区分大小写」', button: '关闭' });
+      suggestions.push({ id: 'case', text: t('suggest.case.text'), button: t('suggest.case.button') });
     }
     if (this.options.wholeWord) {
-      suggestions.push({ id: 'word', text: '当前开启了「全词匹配」', button: '关闭' });
+      suggestions.push({ id: 'word', text: t('suggest.word.text'), button: t('suggest.word.button') });
     }
     if (this.respectExcludeRules && ignoredCount > 0) {
-      suggestions.push({ id: 'exclude', text: `有 ${ignoredCount} 个文件/目录被排除规则忽略`, button: '纳入被排除文件' });
+      suggestions.push({
+        id: 'exclude',
+        text: t('suggest.exclude.text', { count: ignoredCount }),
+        button: t('suggest.exclude.button'),
+      });
     }
     if (this.scope.kind !== 'workspace') {
       suggestions.push({
         id: 'workspace',
-        text: this.scope.kind === 'file' ? '只在当前文件中搜索' : '范围太小',
-        button: '搜索整个工作区',
+        text: this.scope.kind === 'file' ? t('suggest.workspace.textFile') : t('suggest.workspace.textSmall'),
+        button: t('suggest.workspace.button'),
       });
     }
     return suggestions.slice(0, 3);
@@ -683,13 +824,21 @@ export class SearchController {
     const config = vscode.workspace.getConfiguration('wesearch');
     this.respectExcludeRules = config.get<boolean>('respectExcludeRules', true);
     this.includeSubdirectoriesDefault = config.get<boolean>('includeSubdirectories', true);
+    this.language = getLanguage();
   }
 
   onConfigurationChanged(): void {
-    const config = vscode.workspace.getConfiguration('wesearch');
-    this.respectExcludeRules = config.get<boolean>('respectExcludeRules', true);
-    this.includeSubdirectoriesDefault = config.get<boolean>('includeSubdirectories', true);
+    const previousLanguage = this.language;
+    this.readSettings();
+    if (previousLanguage !== this.language) {
+      this.deps.post({ type: 'i18n', messages: getMessages(this.language), language: this.language });
+      this.clearResults();
+      void this.setScope(this.scope, { announce: true });
+      this.postSettings();
+      return;
+    }
     this.postSettings();
+    this.scheduleRerun();
   }
 
   private enumerateConfig(): EnumerateConfig {
@@ -697,6 +846,9 @@ export class SearchController {
     return {
       respectExcludeRules: this.respectExcludeRules,
       excludeGlobs: config.get<string[]>('excludeGlobs', []),
+      excludeExtensions: config.get<string[]>('excludeExtensions', []),
+      excludeFolders: config.get<string[]>('excludeFolders', []),
+      excludeFolderRegex: config.get<string[]>('excludeFolderRegex', []),
       fileExtensions: config.get<string[]>('fileExtensions', []),
       maxFiles: MAX_ENUMERATED_FILES,
     };
@@ -734,27 +886,48 @@ export class SearchController {
       }
     }
     if (oversized.length === 0) return false;
+    const searchAnyway = t('confirm.searchAnyway');
     const choice = await vscode.window.showWarningMessage(
-      `${oversized.length} 个文件超过 ${this.maxFileSizeKB()}KB，仍要搜索？`,
+      t('confirm.largeFiles', { count: oversized.length, size: this.maxFileSizeKB() }),
       { modal: false },
-      '仍然搜索'
+      searchAnyway
     );
-    return choice === '仍然搜索';
+    return choice === searchAnyway;
   }
 
   // ---------------------------------------------------------------- 生命周期
 
   dispose(): void {
     this.cancelActiveSearch();
+    this.cancelRerun();
     this.sequence++;
   }
 
   /** 面板被关闭：丢弃当前结果（PRD FR-9.2） */
   resetForDisposedView(): void {
     this.cancelActiveSearch();
+    this.cancelRerun();
     this.sequence++;
     this.searching = false;
     this.lastSkipped = [];
+    this.hasSearchResults = false;
+  }
+
+  private cancelRerun(): void {
+    if (this.rerunTimer) {
+      clearTimeout(this.rerunTimer);
+      this.rerunTimer = undefined;
+    }
+  }
+
+  /** 设置变化后短暂防抖，避免在设置面板里连续编辑时反复搜索 */
+  private scheduleRerun(): void {
+    if (!this.hasSearchResults || !this.query.trim()) return;
+    this.cancelRerun();
+    this.rerunTimer = setTimeout(() => {
+      this.rerunTimer = undefined;
+      if (this.query.trim()) void this.search(this.query, this.options);
+    }, 250);
   }
 }
 
@@ -769,14 +942,14 @@ function messageOf(error: unknown): string {
 function reasonLabel(reason: SkippedFile['reason']): string {
   switch (reason) {
     case 'binary':
-      return '二进制文件';
+      return t('reason.binary');
     case 'large':
-      return '超过大小上限';
+      return t('reason.large');
     case 'permission':
-      return '无读取权限';
+      return t('reason.permission');
     case 'encoding':
-      return '编码不支持';
+      return t('reason.encoding');
     default:
-      return '读取失败';
+      return t('reason.error');
   }
 }

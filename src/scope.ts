@@ -2,6 +2,7 @@
 
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { t } from './i18n';
 import type { Scope, ScopeInfo } from './types';
 
 const PERSIST_KEY = 'wesearch.scope';
@@ -36,7 +37,7 @@ export async function loadInitialScope(
         };
       }
     } catch {
-      return { scope: { kind: 'workspace' }, notice: '上次的目录范围已不存在，已切回工作区。' };
+      return { scope: { kind: 'workspace' }, notice: t('scope.lastFolderGoneNotice') };
     }
   }
   return { scope: { kind: 'workspace' } };
@@ -70,12 +71,15 @@ export async function describeScope(scope: Scope): Promise<ScopeInfo> {
     case 'workspace': {
       const folders = vscode.workspace.workspaceFolders ?? [];
       if (folders.length === 0) {
-        return { kind: 'workspace', label: '工作区', invalid: '请先打开一个文件夹' };
+        return { kind: 'workspace', label: t('scope.workspaceLabel'), invalid: t('scope.invalidNoFolder') };
       }
       if (folders.length === 1) {
-        return { kind: 'workspace', label: `工作区 · ${folders[0].name}` };
+        return { kind: 'workspace', label: t('scope.workspaceLabelName', { name: folders[0].name }) };
       }
-      return { kind: 'workspace', label: `工作区 · ${folders.length} 个文件夹` };
+      return {
+        kind: 'workspace',
+        label: t('scope.workspaceLabelFolders', { count: folders.length }),
+      };
     }
     case 'directory': {
       const uri = vscode.Uri.parse(scope.uri, true);
@@ -83,10 +87,20 @@ export async function describeScope(scope: Scope): Promise<ScopeInfo> {
       try {
         const stat = await vscode.workspace.fs.stat(uri);
         if (!(stat.type & vscode.FileType.Directory)) {
-          return { kind: 'directory', label, includeSubdirectories: scope.includeSubdirectories, invalid: '目录已不存在' };
+          return {
+            kind: 'directory',
+            label,
+            includeSubdirectories: scope.includeSubdirectories,
+            invalid: t('scope.invalidFolderGone'),
+          };
         }
       } catch {
-        return { kind: 'directory', label, includeSubdirectories: scope.includeSubdirectories, invalid: '目录已不存在' };
+        return {
+          kind: 'directory',
+          label,
+          includeSubdirectories: scope.includeSubdirectories,
+          invalid: t('scope.invalidFolderGone'),
+        };
       }
       return {
         kind: 'directory',
@@ -97,20 +111,33 @@ export async function describeScope(scope: Scope): Promise<ScopeInfo> {
     }
     case 'file': {
       const uri = vscode.Uri.parse(scope.uri, true);
+      const name = basename(uri);
       try {
         await vscode.workspace.fs.stat(uri);
       } catch {
-        return { kind: 'file', label: scope.follow ? `当前文件 · ${basename(uri)}` : `文件 · ${basename(uri)}`, follow: scope.follow, invalid: '文件已关闭' };
+        return {
+          kind: 'file',
+          label: scope.follow ? t('scope.currentFileLabel', { name }) : t('scope.fileLabel', { name }),
+          name,
+          follow: scope.follow,
+          invalid: t('scope.invalidFileClosed'),
+        };
       }
       return {
         kind: 'file',
-        label: scope.follow ? `当前文件 · ${basename(uri)}` : `文件 · ${basename(uri)}`,
+        label: scope.follow ? t('scope.currentFileLabel', { name }) : t('scope.fileLabel', { name }),
+        name,
         follow: scope.follow,
       };
     }
     case 'files': {
       const count = scope.uris.length;
-      return { kind: 'files', label: `已选 ${count} 个文件`, subLabel: count > 0 ? undefined : '未选择文件', uris: scope.uris };
+      return {
+        kind: 'files',
+        label: t('scope.filesLabel', { count }),
+        subLabel: count > 0 ? undefined : t('scope.noFilesSelected'),
+        uris: scope.uris,
+      };
     }
   }
 }

@@ -15,27 +15,32 @@ export interface LineMatcher {
   rangesFor(line: string): Array<[number, number]>;
 }
 
+export interface RegexValidationError {
+  key: 'regex.lookbehind' | 'regex.backreference' | 'regex.namedBackreference' | 'regex.syntax';
+  message?: string;
+}
+
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** 校验正则是否落在 Rust regex 子集内；返回错误文案，合法返回 null */
-export function validateRegex(source: string): string | null {
+/** 校验正则是否落在 Rust regex 子集内；返回错误标识，合法返回 null */
+export function validateRegex(source: string): RegexValidationError | null {
   if (/\(\?<[=!]/.test(source)) {
-    return '不支持后行断言 (?<= / (?<!)；请改用其他写法。';
+    return { key: 'regex.lookbehind' };
   }
   if (/\\[1-9]/.test(source)) {
-    return '不支持反向引用（\\1 等）；请改用捕获组以外的写法。';
+    return { key: 'regex.backreference' };
   }
   if (/\\k</.test(source)) {
-    return '不支持命名反向引用（\\k<name>）。';
+    return { key: 'regex.namedBackreference' };
   }
   try {
     // 与 JS 引擎做一次语法校验；语义限制已在上方拦截
     new RegExp(source, 'u');
     return null;
   } catch (error) {
-    return messageOf(error);
+    return { key: 'regex.syntax', message: messageOf(error) };
   }
 }
 

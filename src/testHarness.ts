@@ -8,6 +8,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildMatcher, validateRegex } from './search/matcher';
 import { searchContent, type SourceFile } from './search/contentSearch';
+import {
+  compileFolderRegexes,
+  matchesExcludeFolder,
+  matchesExcludeExtension,
+  matchesFolderRegex,
+  normalizeFolderPaths,
+  normalizeExtensions,
+} from './search/excludeRules';
 import type { ContentSearchHandlers } from './search/contentSearch';
 import type { FileResult, SearchOptions } from './types';
 
@@ -201,6 +209,24 @@ async function main(): Promise<void> {
     check('长行被裁剪到 1200 字符内', match.text.length <= 1200, match.text.length);
     check('标记 trimmed', match.trimmed === true);
     check('裁剪后仍能正确高亮', match.text.slice(match.ranges[0][0], match.ranges[0][1]) === 'order', match.ranges[0]);
+  }
+
+  console.log('\n[15] 自定义排除：后缀与文件夹正则');
+  {
+    const extensions = normalizeExtensions(['map', '*.min.js', '.LOG', '', '.map']);
+    check('后缀归一化并去重', extensions.join(',') === '.map,.min.js,.log', extensions);
+    check('多段后缀命中', matchesExcludeExtension('app.MIN.js', extensions));
+    check('普通文件不命中', !matchesExcludeExtension('app.ts', extensions));
+
+    const folderRegexes = compileFolderRegexes(['(^|/)dist($|/)', '(^|/)generated($|/)', '(invalid']);
+    check('非法正则被忽略', folderRegexes.length === 2, folderRegexes.length);
+    check('dist 文件夹命中', matchesFolderRegex('src/dist', folderRegexes));
+    check('dist2 不误伤', !matchesFolderRegex('src/dist2', folderRegexes));
+
+    const excludeFolders = normalizeFolderPaths(['src/dist/', './packages/foo', '..', '']);
+    check('文件夹路径归一化', excludeFolders.join(',') === 'src/dist,packages/foo', excludeFolders);
+    check('文件夹排除命中子目录', matchesExcludeFolder('src/dist/sub', excludeFolders));
+    check('相似路径不误伤', !matchesExcludeFolder('src/dist2', excludeFolders));
   }
 
   console.log('\n[12] 取消');

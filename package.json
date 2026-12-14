@@ -1,8 +1,8 @@
 {
   "name": "wesearch",
   "displayName": "WeSearch",
-  "description": "先定范围、再搜内容的搜索面板：单文件 / 多选文件 / 目录（含子目录），结果留在底部面板，点击直接跳转到对应行。",
-  "version": "0.0.2",
+  "description": "Scope-first search panel for a file, selected files, or a folder (with subdirectories). Results stay in the bottom panel and jump to the matching line.",
+  "version": "0.0.3",
   "publisher": "wesearch",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -54,51 +54,51 @@
     "commands": [
       {
         "command": "wesearch.open",
-        "title": "打开搜索面板",
+        "title": "Open Search Panel",
         "category": "WeSearch",
         "icon": "$(search)"
       },
       {
         "command": "wesearch.searchInFolder",
-        "title": "在此目录中搜索…",
+        "title": "Search in This Folder…",
         "category": "WeSearch"
       },
       {
         "command": "wesearch.searchInFile",
-        "title": "在此文件中搜索…",
+        "title": "Search in This File…",
         "category": "WeSearch"
       },
       {
         "command": "wesearch.searchInFiles",
-        "title": "在选中的文件中搜索…",
+        "title": "Search in Selected Files…",
         "category": "WeSearch"
       },
       {
         "command": "wesearch.searchSelection",
-        "title": "搜索所选内容",
+        "title": "Search Selection",
         "category": "WeSearch"
       },
       {
         "command": "wesearch.rerun",
-        "title": "重新搜索",
+        "title": "Rerun Search",
         "category": "WeSearch",
         "icon": "$(refresh)"
       },
       {
         "command": "wesearch.collapseAll",
-        "title": "全部折叠/展开",
+        "title": "Collapse/Expand All",
         "category": "WeSearch",
         "icon": "$(collapse-all)"
       },
       {
         "command": "wesearch.clearResults",
-        "title": "清空结果",
+        "title": "Clear Results",
         "category": "WeSearch",
         "icon": "$(clear-all)"
       },
       {
         "command": "wesearch.cancel",
-        "title": "取消搜索",
+        "title": "Cancel Search",
         "category": "WeSearch"
       }
     ],
@@ -163,30 +163,30 @@
         "wesearch.includeSubdirectories": {
           "type": "boolean",
           "default": true,
-          "description": "目录范围默认是否包含子目录。"
+          "description": "Whether folder scopes include subdirectories by default."
         },
         "wesearch.respectExcludeRules": {
           "type": "boolean",
           "default": true,
-          "description": "是否遵循 .gitignore 与 search.exclude / files.exclude 排除规则。"
+          "description": "Respect .gitignore, search.exclude / files.exclude, and the custom exclude settings."
         },
         "wesearch.maxResults": {
           "type": "number",
           "default": 100000,
           "minimum": 100,
-          "description": "结果总数上限（默认 100,000；达到后可在结果区「提高上限（本次）」再放大 2 倍，最多 4 倍）。"
+          "description": "Maximum total results (default 100,000). When reached, use \"Raise limit (this session)\" to double the limit, up to 4x."
         },
         "wesearch.maxMatchesPerFile": {
           "type": "number",
           "default": 0,
           "minimum": 0,
-          "description": "单文件最多展示的命中行数（0 = 不限制，默认 0）。"
+          "description": "Maximum matching lines shown per file (0 = unlimited, default 0)."
         },
         "wesearch.maxFileSizeKB": {
           "type": "number",
           "default": 2048,
           "minimum": 1,
-          "description": "超过该大小的文件会被跳过（KB）。"
+          "description": "Files larger than this size are skipped (KB)."
         },
         "wesearch.excludeGlobs": {
           "type": "array",
@@ -194,7 +194,31 @@
             "type": "string"
           },
           "default": [],
-          "description": "额外排除的 glob（相对工作区根）。"
+          "description": "Additional exclude globs, relative to the workspace root. Applied when respectExcludeRules is enabled."
+        },
+        "wesearch.excludeFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Folders to exclude, relative to the workspace root. Managed from the scope menu. Applied when respectExcludeRules is enabled."
+        },
+        "wesearch.excludeExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra file extensions to exclude, such as .map, .min.js, or map. Managed from the scope menu. Applied when respectExcludeRules is enabled."
+        },
+        "wesearch.excludeFolderRegex": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Regular expressions matched against folder paths, for example (^|/)dist($|/) or (^|/)generated($|/). Matching folders and their contents are excluded. Invalid patterns are ignored. Applied when respectExcludeRules is enabled."
         },
         "wesearch.fileExtensions": {
           "type": "array",
@@ -202,7 +226,20 @@
             "type": "string"
           },
           "default": [],
-          "description": "额外纳入的扩展名（留空表示全部文本文件）。"
+          "description": "Additional file extensions to include (leave empty for all text files)."
+        },
+        "wesearch.language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "zh-cn"
+          ],
+          "enumDescriptions": [
+            "English",
+            "简体中文"
+          ],
+          "default": "en",
+          "description": "Language of the WeSearch panel and messages."
         }
       }
     }
